@@ -162,7 +162,8 @@ window.__t = {
   if (await page.evaluate(() => !!ETYPES.beetle)) {
     const b = await page.evaluate(() => {
       __t.jumpTo(6); enemies = []; hazards = [];
-      damagePlayer = __origDamage; player.iframes = 0; player.hp = player.maxHp = 1e6;
+      // 主戦の bot のダッシュ中に終わると dashT が残り、ダメージが入らない（この確認では updatePlayer を回さない）
+      damagePlayer = __origDamage; player.iframes = 0; player.dashT = 0; player.hp = player.maxHp = 1e6;
       const e1 = makeEnemy('beetle', player.x + 60, player.y, 6, false); e1.aggro = true; enemies.push(e1);
       const k0 = run.kills, hp0 = player.hp;
       for (let i = 0; i < 60; i++) { updateFlow(); updateEnemies(1 / 30); updateHazards(1 / 30); enemies = enemies.filter(e => e.hp > 0); }
@@ -181,7 +182,165 @@ window.__t = {
     check('火薬虫: 膨らみ中に倒すと爆発せず、報酬あり', b.killed.fused && b.killed.kills === 1 && !b.killed.hurt, JSON.stringify(b.killed));
   }
 
-  // 6. 敵ごとに1体ずつ出して15秒戦わせる（エラーが出ないこと。攻撃が当たった回数も表示）
+  // 6. task-02・03 で入れた仕組みを1つずつ確かめる
+  const mech = await page.evaluate(() => {
+    const out = {};
+    const tick = n => { for (let i = 0; i < n; i++) { input.keys.clear(); input.atkKey = false; input.queue.length = 0; readInput(); update(1 / 30); if (state === 'levelup') __t.skipLevelUps(); } };
+    const tickUntil = (n, fn) => { for (let i = 0; i < n; i++) { if (fn()) return true; tick(1); } return fn(); };
+    const free = (p, m = 30) => !isWallP(p.x - m, p.y - m) && !isWallP(p.x + m, p.y - m) && !isWallP(p.x - m, p.y + m) && !isWallP(p.x + m, p.y + m);
+    // o から距離 d に近い、見通しが通って周りが床の位置（ずれは 25% まで）
+    const spot = (o, d) => {
+      let best = null, bd = d * 0.25;
+      for (let ty = 0; ty < map.H; ty++) for (let tx = 0; tx < map.W; tx++) {
+        const p = { x: (tx + 0.5) * TILE, y: (ty + 0.5) * TILE }, e = Math.abs(Math.sqrt(dist2(o, p)) - d);
+        if (e <= bd && free(p) && los(o, p)) { bd = e; best = p; }
+      }
+      if (!best) throw new Error(`床が見つからない（距離 ${d}）`);
+      return best;
+    };
+    // 周りが広い床にプレイヤーを置き直す
+    const setup = f => {
+      __t.jumpTo(f); enemies = []; hazards = []; eshots = []; pshots = [];
+      const r = map.rooms.slice().sort((a, b) => b.w * b.h - a.w * a.h)[0];
+      player.x = (r.x + r.w / 2) * TILE; player.y = (r.y + r.h / 2) * TILE;
+      player.iframes = 0; player.dashT = 0; player.paralysis = 0; player.darkness = 0; player.chainPull = null;
+      player.hp = player.maxHp = 1e7;
+    };
+    const spawn = (k, p, f) => { const e = makeEnemy(k, p.x, p.y, f, false); e.aggro = true; e.cd = 0; enemies.push(e); return e; };
+    const real = () => { damagePlayer = __origDamage; };
+    // 乱数を固定（ダメージの揺れ・会心をなくす）
+    const fixed = fn => { const r = Math.random; Math.random = () => 0.5; try { return fn(); } finally { Math.random = r; } };
+    const run_ = (key, fn) => { try { out[key] = fn(); } catch (err) { out[key] = { error: String(err && err.stack || err) }; } };
+    const hudShown = id => { updateHud(true); return !$(id).classList.contains('hidden'); };
+
+    // --- task-02 ---
+    run_('shield', () => { setup(12); __t.god(); return fixed(() => {
+      const s = spawn('sentinel', spot(player, 80), 12); s.hp = s.maxHp = 1e9;
+      s.ang = angTo(s, player); hitEnemy(s, 1); const front = 1e9 - s.hp;
+      s.hp = 1e9; s.ang = angTo(s, player) + Math.PI; hitEnemy(s, 1); const back = 1e9 - s.hp;
+      return { ratio: +(front / back).toFixed(3) };
+    }); });
+    run_('paralysis', () => { setup(13); real();
+      spawn('jelly', spot(player, 60), 13);
+      const hit = tickUntil(90, () => player.paralysis > 0);
+      const hud = hudShown('paralysis');
+      enemies = []; hazards = []; tick(75);
+      return { hit, hud, cleared: player.paralysis === 0 && !hudShown('paralysis') };
+    });
+    run_('statue', () => { setup(16); __t.god();
+      const st = spawn('statue', spot(player, 180), 16); const x0 = st.x, y0 = st.y;
+      tick(60); const still = st.state === 'statue' && st.x === x0 && st.y === y0;
+      const near = spot(st, 90); player.x = near.x; player.y = near.y;
+      tick(5); const woke = st.state !== 'statue';
+      return { still, woke };
+    });
+    run_('priest', () => { setup(14); __t.god();
+      const pr = spawn('priest', spot(player, 250), 14); pr.cd = 3; pr.summonCd = 8;
+      const ally = spawn('slime', spot(pr, 45), 14); ally.hp = ally.maxHp * 0.3;
+      tick(100); const healed = ally.hp >= ally.maxHp * 0.44;
+      tick(180);
+      const mins = enemies.filter(e => e.summoner === pr && e.hp > 0);
+      return { healed, summoned: mins.length, minion: mins.every(m => m.minion && m.type === 'leech' && Math.abs(m.xp - ETYPES.leech.xp * xpMul(14) * 0.3) < 1e-6) };
+    });
+
+    // --- task-03 ---
+    run_('hound', () => { setup(21);
+      // 群れ（3〜5体）は部屋の中で近い床にまとめて置く → どの猟犬にも 4マス以内に仲間が2体以上いる
+      let total = 0, lone = 0;
+      for (let i = 0; i < 40; i++) {
+        const hs = spawnFloorEnemies(21).filter(e => e.type === 'hound');
+        total += hs.length;
+        for (const h of hs) if (hs.filter(o => o !== h && dist2(o, h) <= (4 * TILE) ** 2).length < 2) lone++;
+      }
+      return { total, lone, ok: total > 0 && lone === 0 };
+    });
+    run_('houndLunge', () => { setup(21); __t.god();
+      const h = spawn('hound', spot(player, 100), 21); h.cd = 0;
+      const crouched = tickUntil(30, () => h.state === 'wind');
+      const lunged = tickUntil(15, () => h.state === 'lunge');
+      const h0 = __t.hits; tick(12);
+      return { crouched, lunged, hit: __t.hits > h0 };
+    });
+    run_('wax', () => { setup(21); __t.god();
+      const w = spawn('wax', spot(player, 60), 21); w.hp = 1; hitEnemy(w, 1);
+      const pool = hazards.find(h => h.k === 'waxPool');
+      if (!pool) return { pool: false };
+      player.x = pool.x; player.y = pool.y; enemies = [];
+      const h0 = __t.hits; tick(135);
+      return { pool: true, r: pool.r, dmgRatio: +(pool.dmg / w.dmg).toFixed(3), hits: __t.hits - h0, gone: !hazards.some(h => h.k === 'waxPool') };
+    });
+    run_('shade', () => { setup(22); __t.god();
+      const back = spot(player, 60); player.face = angTo(back, player);
+      const sh = spawn('shade', spot(player, 200), 22);
+      const faded = tickUntil(30, () => sh.state === 'fade');
+      const hp0 = sh.hp; hitEnemy(sh, 100); const invuln = sh.hp === hp0;
+      player.face = angTo(back, player);
+      const appeared = tickUntil(30, () => sh.state === 'wind');
+      const d = Math.sqrt(dist2(sh, player)), behind = Math.abs(angDiff(player.face + Math.PI, angTo(player, sh))) < 0.8;
+      const h0 = __t.hits; tick(15);
+      return { faded, invuln, appeared, near: d <= 80, behind, hit: __t.hits > h0 };
+    });
+    run_('prisoner', () => { setup(23); real();
+      const pr = spawn('prisoner', spot(player, 220), 23);
+      const d0 = Math.sqrt(dist2(pr, player));
+      const caught = tickUntil(60, () => !!player.chainPull);
+      tick(12);
+      const d1 = Math.sqrt(dist2(pr, player));
+      return { caught, pulled: Math.round(d0 - d1), free: !player.chainPull };
+    });
+    run_('moth', () => { setup(24); real();
+      spawn('moth', spot(player, 60), 24);
+      const hit = tickUntil(60, () => player.darkness > 0);
+      const light = +(lightRadius() / player.stats.light).toFixed(3), hud = hudShown('darkness');
+      enemies = []; hazards = []; tick(130);
+      return { hit, light, hud, cleared: player.darkness === 0 && !hudShown('darkness') && lightRadius() === player.stats.light };
+    });
+    run_('obsidian', () => { setup(26); __t.god();
+      const ratio = fixed(() => {
+        const o = spawn('obsidian', spot(player, 150), 26), g = spawn('ghoul', spot(player, 150), 26);
+        o.hp = o.maxHp = g.hp = g.maxHp = 1e9; hitEnemy(o, 1); hitEnemy(g, 1);
+        return +((1e9 - o.hp) / (1e9 - g.hp)).toFixed(3);
+      });
+      enemies = [];
+      const o = spawn('obsidian', spot(player, 60), 26);
+      const h0 = __t.hits; tick(48);
+      return { ratio, swings: __t.hits - h0, rested: o.state === 'idle' && o.cd > 2 };
+    });
+    run_('dark', () => { setup(30); __t.god();
+      const b = bossRef; if (!b || b.type !== 'dark') return { error: '主6が出ていない' };
+      enemies = [b]; b.state = 'walk';
+      const order = []; b.pat = 0; for (let i = 0; i < 6; i++) { bossNextPattern(b); order.push(b.pattern); }
+      const runPat = (i, phase) => { b.phase = phase; b.pat = i; hazards = []; eshots = []; bossNextPattern(b); for (const s of b.seq.slice()) s.fn(); };
+      player.darkness = 0; runPat(0, 1); const darkness = player.darkness;
+      runPat(1, 1); const arms1 = hazards.filter(h => h.k === 'circle').length;
+      runPat(1, 2); const arms2 = hazards.filter(h => h.k === 'circle').length;
+      runPat(2, 1); const ring1 = eshots.length;
+      runPat(2, 2); const ring2 = eshots.length;
+      runPat(3, 1); const shades = enemies.filter(e => e.summoner === b && e.type === 'shade' && e.minion).length;
+      b.phase = 1;
+      return { order: order.join(' → '), darkness, arms1, arms2, ring1, ring2, shades };
+    });
+    __t.god();
+    return out;
+  });
+  const J = o => JSON.stringify(o);
+  const okm = (key, fn) => !mech[key].error && fn(mech[key]);
+  const dm = key => mech[key].error || J(mech[key]);
+  check('鱗の番兵: 正面からの攻撃は半分になる', okm('shield', r => Math.abs(r.ratio - 0.5) < 0.01), dm('shield'));
+  check('水母灯: 当たると痺れ、HP バーの下に表示、2秒で解ける', okm('paralysis', r => r.hit && r.hud && r.cleared), dm('paralysis'));
+  check('錆びた騎士像: 離れていると動かず、近づくと起きる', okm('statue', r => r.still && r.woke), dm('statue'));
+  check('溺れた司祭: 味方を回復し、沼蛭2体を呼ぶ（経験値3割）', okm('priest', r => r.healed && r.summoned === 2 && r.minion), dm('priest'));
+  check('煤の猟犬: 3体以上の群れで置かれる', okm('hound', r => r.ok), dm('hound'));
+  check('煤の猟犬: かがんでから飛びかかる', okm('houndLunge', r => r.crouched && r.lunged && r.hit), dm('houndLunge'));
+  check('蝋人形: 倒すと蝋だまり（半径46・攻撃の0.4倍）が4秒、0.5秒ごとにダメージ', okm('wax', r => r.pool && r.r === 46 && r.dmgRatio === 0.4 && r.hits === 8 && r.gone), dm('wax'));
+  check('影法師: 消えている間は無敵、背後に現れて斬る', okm('shade', r => r.faded && r.invuln && r.appeared && r.near && r.behind && r.hit), dm('shade'));
+  check('鎖の囚人: 鎖が当たると囚人の方へ引き寄せられる', okm('prisoner', r => r.caught && r.pulled >= 80 && r.free), dm('prisoner'));
+  check('灯消しの蛾: 鱗粉で暗闇（照らす範囲55%）、HP バーの下に表示、4秒で解ける', okm('moth', r => r.hit && r.light === 0.55 && r.hud && r.cleared), dm('moth'));
+  check('黒曜の甲冑: 受けるダメージ70%、構えのあと3回振る', okm('obsidian', r => Math.abs(r.ratio - 0.7) < 0.01 && r.swings === 3 && r.rested), dm('obsidian'));
+  check('主6 灯を呑むもの: 技の順番 闇 → 影の腕 → 全方位 → 呼ぶ → 影の腕', okm('dark', r => r.order === 'darkness → shadowArms → darkRing → summon → shadowArms → darkness'), dm('dark'));
+  check('主6 灯を呑むもの: 闇6秒・影の腕5/7・弾の輪24/48・影法師2体', okm('dark', r => r.darkness === 6 && r.arms1 === 5 && r.arms2 === 7 && r.ring1 === 24 && r.ring2 === 48 && r.shades === 2), dm('dark'));
+
+  // 7. 敵ごとに1体ずつ出して15秒戦わせる（エラーが出ないこと。攻撃が当たった回数も表示）
   const perType = await page.evaluate(() => {
     const out = [];
     for (const [k, d] of Object.entries(ETYPES)) {
@@ -209,7 +368,7 @@ window.__t = {
     await page.screenshot({ path: path.join(TMP, 'enemies.png') });
   }
 
-  // 7. スマホ（タッチ操作・はみ出し）
+  // 8. スマホ（タッチ操作・はみ出し）
   const m = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const mp = await m.newPage();
   mp.on('pageerror', e => pageErrors.push('スマホ: ' + e.message));

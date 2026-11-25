@@ -32,7 +32,9 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px;}
 .bar>i{position:absolute;inset:0 auto 0 0;width:100%;transition:width .12s linear;}
 .bar>span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;letter-spacing:.04em;text-shadow:0 1px 2px #000;font-variant-numeric:tabular-nums;}
 #hpBar>i{background:linear-gradient(90deg,#9e2a2f,var(--blood));}
-#paralysis{color:#adf0ff;font-size:11px;font-weight:700;text-shadow:0 1px 2px #000;}
+#paralysis,#darkness{font-size:11px;font-weight:700;text-shadow:0 1px 2px #000;}
+#paralysis{color:#adf0ff;}
+#darkness{color:#d3b0ee;}
 #xpBar{height:8px;}
 #xpBar>i{background:var(--xp);}
 #xpRow{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--ash-dim);font-variant-numeric:tabular-nums;}
@@ -188,6 +190,7 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
     <div id="floorLabel">地下 1階<small id="killLabel"></small></div>
     <div class="bar" id="hpBar"><i></i><span></span></div>
     <div id="paralysis" class="hidden" role="status">痺れ</div>
+    <div id="darkness" class="hidden" role="status">暗闇</div>
     <div id="xpRow"><b id="lvLabel">Lv 1</b><div class="bar" id="xpBar"><i></i></div></div>
     <div id="runShards">灯火の欠片 <b>0</b></div>
   </div>
@@ -657,6 +660,12 @@ const ETYPES = {
   jelly:    { name: '水母灯',     r: 17, hp: 34,  dmg: 12, spd: 50, xp: 8,  ai: 'jelly',    zone: 2, from: 13, w: () => 28 },
   priest:   { name: '溺れた司祭', r: 16, hp: 36,  dmg: 6,  spd: 75, xp: 11, ai: 'priest',   zone: 2, from: 14, w: () => 18 },
   statue:   { name: '錆びた騎士像', r: 26, hp: 140, dmg: 24, spd: 60, xp: 20, ai: 'statue',   zone: 2, from: 16, w: () => 15 },
+  hound:    { name: '煤の猟犬',   r: 15, hp: 26,  dmg: 9,  spd: 200, xp: 6,  ai: 'hound',    zone: 3, from: 21, w: () => 40 },
+  wax:      { name: '蝋人形',     r: 17, hp: 50,  dmg: 14, spd: 65,  xp: 9,  ai: 'wax',      zone: 3, from: 21, w: () => 35 },
+  shade:    { name: '影法師',     r: 15, hp: 34,  dmg: 15, spd: 120, xp: 10, ai: 'shade',    zone: 3, from: 22, w: () => 30 },
+  prisoner: { name: '鎖の囚人',   r: 19, hp: 60,  dmg: 12, spd: 75,  xp: 12, ai: 'prisoner', zone: 3, from: 23, w: () => 25 },
+  moth:     { name: '灯消しの蛾', r: 16, hp: 28,  dmg: 6,  spd: 150, xp: 9,  ai: 'moth',     zone: 3, from: 24, w: () => 22 },
+  obsidian: { name: '黒曜の甲冑', r: 26, hp: 170, dmg: 18, spd: 45,  xp: 22, ai: 'obsidian', zone: 3, from: 26, w: () => 15 },
 };
 const BOSSES = [
   { key: 'golem',      name: '岩殻の王 ドルグ',     r: 46, hp: 950,  dmg: 24, spd: 70,  xp: 120 },
@@ -664,7 +673,7 @@ const BOSSES = [
   { key: 'crab',       name: '沈鐘の巨蟹',         r: 50, hp: 1000, dmg: 26, spd: 80,  xp: 150 },
   { key: 'archbishop', name: '溺れた大司教',       r: 36, hp: 900,  dmg: 22, spd: 90,  xp: 160 },
   { key: 'fallen',     name: '堕ちた灯守り',       r: 26, hp: 880,  dmg: 22, spd: 150, xp: 140 },
-  { key: 'dark',       name: '灯を呑むもの',       r: 56, hp: 1300, dmg: 28, spd: 60,  xp: 200, moveset: 'fallen' },
+  { key: 'dark',       name: '灯を呑むもの',       r: 56, hp: 1300, dmg: 28, spd: 60,  xp: 200, moveset: 'dark' },
 ];
 const hpMul = f => Math.pow(1.16, f - 1);
 const dmgMul = f => Math.pow(1.10, f - 1);
@@ -705,16 +714,33 @@ function spawnFloorEnemies(f) {
   }
   const total = Math.min(10 + f * 2, 34);
   const types = floorEnemyTypes(f);
+  const others = types.filter(({ k }) => k !== 'hound');
   const rooms = map.rooms.slice(1);
   const eliteChance = Math.min(0.2, 0.06 + f * 0.006);
   let guard = 0;
   while (list.length < total && guard++ < 500) {
     const r = pick(rooms);
-    const pack = rndi(2, 4), k = weighted(types).k;
+    const remaining = total - list.length;
+    const k = weighted(remaining >= 3 ? types : others).k;
+    if (k === 'hound') {
+      const pack = rndi(3, Math.min(5, remaining));
+      const spots = [];
+      for (let ty = r.y + 1; ty < r.y + r.h - 1; ty++) for (let tx = r.x + 1; tx < r.x + r.w - 1; tx++) {
+        if (map.dist[ty * map.W + tx] < 10) continue;
+        const x = (tx + 0.5) * TILE, y = (ty + 0.5) * TILE;
+        if (!list.some(e => e.x === x && e.y === y)) spots.push({ x, y });
+      }
+      if (spots.length < pack) continue;
+      const center = pick(spots);
+      spots.sort((a, b) => dist2(a, center) - dist2(b, center));
+      for (const { x, y } of spots.slice(0, pack)) list.push(makeEnemy(k, x, y, f, Math.random() < eliteChance));
+      continue;
+    }
+    const pack = rndi(2, 4);
     for (let i = 0; i < pack && list.length < total; i++) {
       const tx = r.x + rndi(1, r.w - 2), ty = r.y + rndi(1, r.h - 2);
       if (map.dist[ty * map.W + tx] < 10) continue;
-      const kk = Math.random() < 0.7 ? k : weighted(types).k;
+      const kk = Math.random() < 0.7 ? k : weighted(others).k;
       list.push(makeEnemy(kk, (tx + 0.5) * TILE, (ty + 0.5) * TILE, f, Math.random() < eliteChance));
     }
   }
@@ -731,7 +757,7 @@ function newRun() {
   run = { floor: 1, kills: 0, shards: 0, shardLog: { kill: 0, floor: 0, boss: 0, scrap: 0 }, found: 0, revived: false, bossesKilled: 0, pendingLv: 0, time: 0 };
   player = { x: 0, y: 0, r: 14, lv: 1, xp: 0, hp: 100, maxHp: 100, face: 0, swingT: 0, atkCd: 0, iframes: 0, dashT: 0, dvx: 0, dvy: 0,
     skills: { whirl: 0, dash: 0, bolt: 0 }, cds: { whirl: 0, dash: 0, bolt: 0 }, mods: { atk: 1, hp: 1, aspd: 1, mspd: 1, crit: 0, leech: 0, def: 0, range: 1 },
-    eq: { weapon: null, armor: null, charm: null }, bag: [], stats: null, hurtT: 0, twinT: 0, paralysis: 0, moving: false, walk: 0 };
+    eq: { weapon: null, armor: null, charm: null }, bag: [], stats: null, hurtT: 0, twinT: 0, paralysis: 0, darkness: 0, chainPull: null, moving: false, walk: 0 };
   player.eq.weapon = makeItem(1, 0, 'weapon', 'normal'); player.eq.weapon.name = '古びた片手剣';
   player.eq.weapon.base = { atk: 6 }; player.eq.weapon.wtype = '片手剣';
   player.eq.armor = makeItem(1, 0, 'armor', 'normal'); player.eq.armor.name = '灯守りの外套';
@@ -777,6 +803,7 @@ function startFloor() {
   map = genFloor(run.floor);
   flowFrom = -1;
   player.x = map.start.x; player.y = map.start.y;
+  player.chainPull = null;
   enemies = spawnFloorEnemies(run.floor);
   eshots = []; pshots = []; hazards = []; drops = []; fx = []; texts = []; slashes = [];
   bossRef = map.boss ? enemies[0] : null;
@@ -804,7 +831,7 @@ function descend() {
 function targetEnemy(range) {
   let best = null, bd = range * range;
   for (const e of enemies) {
-    if (e.hp <= 0 || e.state === 'sleep') continue;
+    if (e.hp <= 0 || e.state === 'sleep' || e.state === 'fade') continue;
     const d = dist2(player, e) - e.r * e.r;
     if (d < bd && los(player, e)) { bd = d; best = e; }
   }
@@ -824,18 +851,19 @@ function rollDmg(mult) {
   return { dmg: s.atk * mult * rnd(0.9, 1.1) * (crit ? s.critDmg : 1), crit };
 }
 function hitEnemy(e, mult, opt = {}) {
-  if (e.hp <= 0) return;
+  if (e.hp <= 0 || e.state === 'fade') return;
   if (e.state === 'sleep') wakeBoss();
   if (e.state === 'statue') wakeStatue(e);
   const source = opt.source ?? player;
   const blocked = e.type === 'sentinel' && dist2(e, source) > 0 && Math.abs(angDiff(e.ang, angTo(e, source))) <= 1;
-  const { dmg, crit } = rollDmg(mult * (blocked ? 0.5 : 1));
+  const armor = blocked ? 0.5 : e.type === 'obsidian' ? 0.7 : 1;
+  const { dmg, crit } = rollDmg(mult * armor);
   e.hp -= dmg; e.aggro = true;
   if (!blocked) e.flash = 0.09;
   const kb = (opt.kb ?? 160) * (e.boss ? 0.15 : e.type === 'brute' ? 0.4 : 1);
   const a = opt.ang ?? angTo(player, e);
   if (!e.telegraph && e.state !== 'wake') { e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; }
-  addText(e.x + rnd(-6, 6), e.y - e.r - 4, fmt(dmg), blocked ? '#b4bac0' : crit ? '#ffd36b' : '#f3ece0', crit && !blocked ? 20 : 14);
+  addText(e.x + rnd(-6, 6), e.y - e.r - 4, fmt(dmg), armor < 1 ? '#b4bac0' : crit ? '#ffd36b' : '#f3ece0', crit && armor === 1 ? 20 : 14);
   if (blocked) burst(e.x + Math.cos(e.ang) * e.r, e.y + Math.sin(e.ang) * e.r, 4, '#b4bac0', 90);
   else burst(e.x, e.y, crit ? 8 : 4, opt.color || '#ffcf9a', 160);
   if (crit) shake = Math.max(shake, 4);
@@ -859,6 +887,7 @@ function explodeAt(x, y, radius, mult, color = '#ff9a4a') {
 function killEnemy(e) {
   if (e.fuse) e.fuse.cancelled = true;
   if (e.telegraph) e.telegraph.cancelled = true;
+  if (e.type === 'wax') hazards.push({ k: 'waxPool', x: e.x, y: e.y, r: 46, t: 0, max: 4, next: 0.5, dmg: e.dmg * 0.4 });
   run.kills++; meta.kills++;
   const sb = 1 + player.stats.shard;
   const sh = Math.round((e.boss ? 40 * (run.floor / 5) : e.elite ? 5 : 1) * sb);
@@ -893,12 +922,12 @@ function gainXp(v) {
     fx.push({ k: 'lvup', x: player.x, y: player.y, t: 0, max: 0.8 });
   }
 }
-function damagePlayer(amount, srcX, srcY) {
+function damagePlayer(amount, srcX, srcY, iframes = 0.35) {
   if (player.iframes > 0 || player.dashT > 0 || state !== 'play') return 0;
   const s = player.stats;
   const dmg = amount * 100 / (100 + s.def * 1.6) * rnd(0.9, 1.1);
   const dealt = Math.min(player.hp, dmg);
-  player.hp -= dmg; player.iframes = 0.35; player.hurtT = 0.25;
+  player.hp -= dmg; player.iframes = iframes; player.hurtT = 0.25;
   addText(player.x, player.y - 24, fmt(dmg), '#ff6b6b', 15);
   shake = Math.max(shake, 6);
   if (srcX != null) { const a = Math.atan2(player.y - srcY, player.x - srcX); moveSafe(player, Math.cos(a) * 10, Math.sin(a) * 10); }
@@ -982,7 +1011,10 @@ function contact(e, mul = 1) {
   if (e.touchCd <= 0 && dist2(e, player) < (e.r + player.r + 2) ** 2) { damagePlayer(e.dmg * mul, e.x, e.y); e.touchCd = 0.8; }
 }
 function enemyShot(e, a, spd, dmg, r = 8, color = '#c58bff') {
-  if (eshots.length < 160) eshots.push({ x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r, dmg, life: 4, color });
+  if (eshots.length >= 160) return;
+  const shot = { x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r, dmg, life: 4, color };
+  eshots.push(shot);
+  return shot;
 }
 function rangeAngle(e, chase, d, near, far) {
   if (d < near) return chase + Math.PI;
@@ -996,15 +1028,36 @@ function lineHazard(e, len, w, delay) {
   hazards.push(h);
   return h;
 }
+function enemySlash(e, reach, halfArc, iframes) {
+  slashes.push({ x: e.x, y: e.y, a: e.ang, arc: halfArc * 2, range: reach, t: 0, max: 0.18, color: '#ff7a6b' });
+  if (dist2(e, player) <= reach ** 2 && Math.abs(angDiff(e.ang, angTo(e, player))) <= halfArc && los(e, player)) {
+    damagePlayer(e.dmg, e.x, e.y, iframes);
+  }
+}
+function shadeReappear(e) {
+  const target = { x: player.x - Math.cos(player.face) * 50, y: player.y - Math.sin(player.face) * 50 };
+  const tx = Math.floor(target.x / TILE), ty = Math.floor(target.y / TILE), r = e.r;
+  const spots = [target];
+  for (let j = ty - 1; j <= ty + 1; j++) for (let i = tx - 1; i <= tx + 1; i++) {
+    spots.push({ x: (i + 0.5) * TILE, y: (j + 0.5) * TILE });
+  }
+  spots.sort((a, b) => dist2(a, target) - dist2(b, target));
+  const spot = spots.find(p => dist2(p, player) >= (r + player.r) ** 2 && los(p, player)
+    && !isWallP(p.x - r, p.y - r) && !isWallP(p.x + r, p.y - r)
+    && !isWallP(p.x - r, p.y + r) && !isWallP(p.x + r, p.y + r));
+  if (spot) { e.x = spot.x; e.y = spot.y; }
+  e.ang = angTo(e, player); e.state = 'wind'; e.st = 0.25;
+  burst(e.x, e.y, 10, '#8565a1', 90);
+}
 function updateEnemies(dt) {
   const light = player.stats.light;
   for (const e of enemies) {
     if (e.hp <= 0) continue;
     e.flash = Math.max(0, e.flash - dt); e.touchCd -= dt; e.cd -= dt; e.st -= dt; e.wob += dt * 4;
-    if (e.fuse || (e.ai === 'jelly' && e.telegraph)) continue;
+    if (e.fuse || ((e.ai === 'jelly' || e.ai === 'moth') && e.telegraph)) continue;
     if (e.state === 'statue') { if (dist2(e, player) <= 110 ** 2) wakeStatue(e); continue; }
     if (e.state === 'wake') { if (e.st <= 0) e.state = 'idle'; continue; }
-    if (!e.telegraph && (e.kx || e.ky)) {
+    if (!e.telegraph && e.state !== 'fade' && !(e.ai === 'hound' && e.state === 'lunge') && (e.kx || e.ky)) {
       moveSafe(e, e.kx * dt, e.ky * dt);
       const k = Math.pow(0.0008, dt); e.kx *= k; e.ky *= k;
       if (Math.abs(e.kx) + Math.abs(e.ky) < 6) e.kx = e.ky = 0;
@@ -1020,7 +1073,7 @@ function updateEnemies(dt) {
         continue;
       }
     }
-    if (fd < 0 || fd > 30) { e.aggro = false; continue; }
+    if ((fd < 0 || fd > 30) && !(ETYPES[e.type]?.zone === 3 && e.state !== 'idle')) { e.aggro = false; continue; }
     const see = d < 420 && los(e, player);
     const chase = see ? angTo(e, player) : (flowDir(e) ?? angTo(e, player));
     const close = d < e.r + player.r + 2;
@@ -1123,6 +1176,70 @@ function updateEnemies(dt) {
           contact(e);
         }
         break;
+      case 'hound':
+        if (e.state === 'wind') {
+          if (e.st <= 0) { e.state = 'lunge'; e.st = 0.25; e.kx = e.ky = 0; }
+        } else if (e.state === 'lunge') {
+          const travel = 480 * clamp(e.st + dt, 0, dt);
+          const wall = moveSafe(e, Math.cos(e.ang) * travel, Math.sin(e.ang) * travel);
+          contact(e);
+          if (wall || e.st <= 0) { e.state = 'idle'; e.cd = 1.5; }
+        } else if (see && d <= 120 && e.cd <= 0) {
+          e.state = 'wind'; e.st = 0.25; e.ang = chase;
+        } else if (!close) step(e, chase, e.spd * dt);
+        break;
+      case 'wax':
+        if (e.state === 'wind') {
+          if (e.st <= 0) { enemySlash(e, 55 + e.r, 0.9); e.state = 'recover'; e.st = 0.2; e.cd = 1.5; }
+        } else if (e.state === 'recover') {
+          if (e.st <= 0) e.state = 'idle';
+        } else if (see && d <= 55 + e.r && e.cd <= 0) {
+          e.state = 'wind'; e.st = 0.6; e.ang = chase;
+        } else if (!close) step(e, chase, e.spd * dt);
+        break;
+      case 'shade':
+        if (e.state === 'fade') {
+          if (e.st <= 0) shadeReappear(e);
+        } else if (e.state === 'wind') {
+          if (e.st <= 0) { enemySlash(e, 60 + e.r, 0.7); e.state = 'idle'; e.cd = 3; }
+        } else if (see && d <= 300 && e.cd <= 0) {
+          e.state = 'fade'; e.st = 0.5; e.kx = e.ky = 0;
+        } else if (!close) step(e, chase, e.spd * dt);
+        break;
+      case 'prisoner':
+        if (e.state === 'wind') {
+          if (e.st <= 0) {
+            const shot = enemyShot(e, e.ang, 520, e.dmg, 7, '#c5a498');
+            if (shot) { shot.chain = e; shot.life = (320 - e.r) / 520; }
+            e.state = 'idle'; e.cd = 3; e.telegraph = null;
+          }
+        } else if (see && d >= 120 && d <= 320 && e.cd <= 0) {
+          e.state = 'wind'; e.st = 0.6; e.ang = chase;
+          e.telegraph = lineHazard(e, 320, 6, e.st);
+        } else if (!see || d > 320) step(e, chase, e.spd * dt);
+        else if (d < 120) step(e, chase + Math.PI, e.spd * dt);
+        break;
+      case 'moth':
+        if (see && d <= 140 && e.cd <= 0) {
+          const powder = e.telegraph = circleHazard(e.x, e.y, 110, 0.5, e.dmg, () => {
+            e.telegraph = null; e.cd = 4;
+            burst(e.x, e.y, 24, '#c6c1ca', 220);
+          });
+          powder.color = '#c6c1ca'; powder.hitRadius = powder.r;
+          powder.onHit = () => { player.darkness = Math.max(player.darkness, 4); };
+        } else step(e, chase + Math.sin(e.wob * 1.7) * (d > 60 ? 0.9 : 0.3), e.spd * dt);
+        break;
+      case 'obsidian':
+        if (e.state === 'wind' || e.state === 'swing') {
+          if (e.st <= 0) {
+            enemySlash(e, 70 + e.r, 0.8, 0.2);
+            if (--e.strikes > 0) { e.state = 'swing'; e.st += 0.25; }
+            else { e.state = 'idle'; e.cd = 2.5; }
+          }
+        } else if (see && d <= 70 + e.r && e.cd <= 0) {
+          e.state = 'wind'; e.st = 0.6; e.ang = chase; e.strikes = 3;
+        } else if (!close) step(e, chase, e.spd * dt);
+        break;
       case 'windup':
         if (e.state === 'wind') {
           if (e.st <= 0) {
@@ -1162,10 +1279,10 @@ function updateEnemies(dt) {
   }
   // 押し合い
   for (let i = 0; i < enemies.length; i++) {
-    const a = enemies[i]; if (a.hp <= 0) continue;
+    const a = enemies[i]; if (a.hp <= 0 || a.state === 'fade') continue;
     const fixedA = enemyFixed(a);
     for (let j = i + 1; j < enemies.length; j++) {
-      const b = enemies[j]; if (b.hp <= 0) continue;
+      const b = enemies[j]; if (b.hp <= 0 || b.state === 'fade') continue;
       const dx = b.x - a.x, dy = b.y - a.y, m = a.r + b.r, d2 = dx * dx + dy * dy;
       if (d2 < m * m && d2 > 0.01) {
         const d = Math.sqrt(d2), push = (m - d) / 2, nx = dx / d, ny = dy / d;
@@ -1213,7 +1330,7 @@ function summonMinions(e, type, count, color = '#9b8bb0') {
 function updateBoss(e, dt) {
   if (e.state === 'sleep') { if (inArena()) wakeBoss(); return; }
   if (e.phase === 1 && e.hp <= e.maxHp * 0.5) { e.phase = 2; showBanner('主が怒り狂った', '攻撃が激しくなる'); shake = 10; }
-  const d = Math.sqrt(dist2(e, player)), a = angTo(e, player), P2 = e.phase === 2;
+  const d = Math.sqrt(dist2(e, player)), a = angTo(e, player), P2 = e.phase === 2, dark = e.moveset === 'dark';
   if (e.state === 'walk') {
     if (e.moveset === 'mother' || e.moveset === 'archbishop') {
       if (d < 200) step(e, a + Math.PI, e.spd * dt);
@@ -1221,10 +1338,10 @@ function updateBoss(e, dt) {
       else step(e, a + Math.PI / 2 * (Math.sin(e.wob * 0.25) > 0 ? 1 : -1), e.spd * 0.6 * dt);
     } else if (d > e.r + player.r + 4) {
       const side = e.moveset === 'crab' ? Math.sin(e.wob * 0.4) * 0.75 : 0;
-      step(e, a + side, e.spd * (P2 ? 1.25 : 1) * dt);
+      step(e, a + side, e.spd * (P2 && !dark ? 1.25 : 1) * dt);
       e.ang = a;
     }
-    contact(e);
+    if (!dark) contact(e);
     if (e.cd <= 0) bossNextPattern(e);
   } else if (e.state === 'aim') {
     if (e.st <= 0) { e.state = 'rush'; e.st = e.rushT; }
@@ -1240,7 +1357,7 @@ function updateBoss(e, dt) {
     e.seqT += dt;
     while (e.seq.length && e.seq[0].t <= e.seqT) e.seq.shift().fn();
     if (!e.seq.length) { e.state = 'walk'; e.cd = rnd(1, 1.6) * (P2 ? 0.7 : 1); }
-    contact(e);
+    if (!dark) contact(e);
   }
 }
 function bossAim(e, v, t, wind) {
@@ -1261,6 +1378,7 @@ function bossNextPattern(e) {
     fallen: ['dash', 'spin', 'orbs', 'dash', 'spin'],
     crab: ['claw', 'bell', 'summon', 'crabRush'],
     archbishop: ['waterPillar', 'vortex', 'summon', 'blink'],
+    dark: ['darkness', 'shadowArms', 'darkRing', 'summon', 'shadowArms'],
   }[e.moveset];
   const p = e.pattern = pats[e.pat++ % pats.length];
   const L = [];
@@ -1278,6 +1396,8 @@ function bossNextPattern(e) {
         if (alive < 5) summonMinions(e, 'toad', 2, '#59d6bb');
       } else if (e.moveset === 'archbishop') {
         if (alive < 3) summonMinions(e, 'priest', 1, '#89cfed');
+      } else if (e.moveset === 'dark') {
+        if (alive < 4) summonMinions(e, 'shade', 2, '#8565a1');
       } else {
         const golem = e.moveset === 'golem';
         summonMinions(e, golem ? 'slime' : 'bat', Math.min(golem ? 3 : 4, 7 - alive));
@@ -1310,6 +1430,31 @@ function bossNextPattern(e) {
       for (let i = 0; i < arms; i++) enemyShot(e, offset + k * 0.19 + TAU * i / arms, 180, e.dmg, 8, '#80c7ff');
     } });
     L.push({ t: 1.7, fn: () => { } });
+  } else if (p === 'darkness') {
+    L.push({ t: 0.8, fn: () => {
+      player.darkness = Math.max(player.darkness, 6);
+      fx.push({ k: 'ring', x: e.x, y: e.y, r: e.r + 40, t: 0, max: 0.4, color: '#b986d4' });
+    } });
+    L.push({ t: 1.1, fn: () => { } });
+  } else if (p === 'shadowArms') {
+    const count = P2 ? 7 : 5;
+    e.ang = angTo(e, player);
+    const dx = Math.cos(e.ang), dy = Math.sin(e.ang);
+    for (let i = 0; i < count; i++) {
+      const reach = e.r + i * 60, x = e.x + dx * reach, y = e.y + dy * reach;
+      L.push({ t: i * 0.15, fn: () => {
+        const arm = circleHazard(x, y, 60, 0.8, e.dmg * 1.3);
+        arm.color = '#dd79a6';
+      } });
+    }
+    L.push({ t: (count - 1) * 0.15 + 0.95, fn: () => { } });
+  } else if (p === 'darkRing') {
+    const offset = rnd(0, TAU), rings = P2 ? 2 : 1;
+    for (let k = 0; k < rings; k++) L.push({ t: 0.6 + k * 0.4, fn: () => {
+      for (let i = 0; i < 24; i++) enemyShot(e, offset + TAU * (i + k * 0.5) / 24, 170, e.dmg, 7, '#bd85dc');
+      fx.push({ k: 'ring', x: e.x, y: e.y, r: e.r + 36, t: 0, max: 0.3, color: '#bd85dc' });
+    } });
+    L.push({ t: 0.6 + (rings - 1) * 0.4 + 0.28, fn: () => { } });
   } else if (p === 'radial') {
     const ring = off => () => { for (let i = 0; i < 16; i++) enemyShot(e, off + TAU * i / 16, 175, e.dmg, 9); };
     L.push({ t: 0.55, fn: ring(rnd(0, TAU)) });
@@ -1345,7 +1490,7 @@ function updateShots(dt) {
     s.life -= dt;
     s.x += s.vx * dt; s.y += s.vy * dt;
     let boom = s.life <= 0 || isWallP(s.x, s.y);
-    if (!boom) for (const e of enemies) if (e.hp > 0 && dist2(s, e) < (s.r + e.r) ** 2) { boom = true; break; }
+    if (!boom) for (const e of enemies) if (e.hp > 0 && e.state !== 'fade' && dist2(s, e) < (s.r + e.r) ** 2) { boom = true; break; }
     if (boom) { s.dead = true; explodeAt(s.x - s.vx * dt * 0.5, s.y - s.vy * dt * 0.5, 72, s.mult); }
     else if (Math.random() < 0.6) fx.push({ k: 'p', x: s.x, y: s.y, vx: rnd(-30, 30), vy: rnd(-30, 30), t: 0, max: 0.3, color: '#ffb054', s: rnd(2, 4) });
   }
@@ -1353,7 +1498,11 @@ function updateShots(dt) {
   for (const s of eshots) {
     s.life -= dt; s.x += s.vx * dt; s.y += s.vy * dt;
     if (s.life <= 0 || isWallP(s.x, s.y)) s.dead = true;
-    else if (dist2(s, player) < (s.r + player.r - 3) ** 2) { s.dead = true; damagePlayer(s.dmg, s.x - s.vx, s.y - s.vy); }
+    else if (dist2(s, player) < (s.r + player.r - 3) ** 2) {
+      s.dead = true;
+      const dealt = damagePlayer(s.dmg, s.x - s.vx, s.y - s.vy);
+      if (s.chain && dealt > 0) player.chainPull = { source: s.chain, t: 0.25 };
+    }
   }
   eshots = eshots.filter(s => !s.dead);
 }
@@ -1361,12 +1510,17 @@ function updateHazards(dt) {
   for (const h of hazards) {
     if (h.cancelled) continue;
     h.t += dt;
-    if (h.k === 'circle' && !h.done && h.t >= h.max) {
+    if (h.k === 'waxPool') {
+      while (h.next <= Math.min(h.t, h.max) + 1e-9) {
+        if (dist2(player, h) <= h.r ** 2) damagePlayer(h.dmg);
+        h.next += 0.5;
+      }
+    } else if (h.k === 'circle' && !h.done && h.t >= h.max) {
       h.done = true;
       h.onExpire?.();
-      fx.push({ k: 'ring', x: h.x, y: h.y, r: h.r, t: 0, max: 0.3, color: '#ff7a6b' });
-      burst(h.x, h.y, 10, '#d6a08a', 220); shake = Math.max(shake, 5);
-      if (dist2(player, h) < (h.r + player.r * 0.5) ** 2 && damagePlayer(h.dmg, h.x, h.y) > 0) h.onHit?.();
+      fx.push({ k: 'ring', x: h.x, y: h.y, r: h.r, t: 0, max: 0.3, color: h.color ?? '#ff7a6b' });
+      burst(h.x, h.y, 10, h.color ?? '#d6a08a', 220); shake = Math.max(shake, 5);
+      if (dist2(player, h) < (h.hitRadius ?? h.r + player.r * 0.5) ** 2 && damagePlayer(h.dmg, h.x, h.y) > 0) h.onHit?.();
     }
   }
   hazards = hazards.filter(h => !h.cancelled && h.t < h.max + (h.k === 'circle' ? 0.05 : 0));
@@ -1400,11 +1554,12 @@ function updateFx(dt) {
 
 // ================= プレイヤーの更新 =================
 let onStairs = false, lastRevealT = -1;
+function lightRadius() { return player.stats.light * (player.darkness > 0 ? 0.55 : 1); }
 function revealAround() {
-  const tx = Math.floor(player.x / TILE), ty = Math.floor(player.y / TILE), k = ty * map.W + tx;
+  const tx = Math.floor(player.x / TILE), ty = Math.floor(player.y / TILE), k = (ty * map.W + tx) * 2 + Number(player.darkness > 0);
   if (k === lastRevealT) return;
   lastRevealT = k;
-  const R = Math.ceil(player.stats.light / TILE * 0.85);
+  const R = Math.ceil(lightRadius() / TILE * 0.85);
   for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
     if (i * i + j * j > R * R) continue;
     const x = tx + i, y = ty + j;
@@ -1416,6 +1571,7 @@ function updatePlayer(dt) {
   const p = player, s = p.stats;
   const mobility = p.paralysis > 0 ? 0.6 : 1;
   p.paralysis = Math.max(0, p.paralysis - dt);
+  p.darkness = Math.max(0, p.darkness - dt);
   p.iframes -= dt; p.hurtT -= dt; p.swingT -= dt; p.atkCd -= dt;
   for (const k in p.cds) p.cds[k] = Math.max(0, p.cds[k] - dt);
   if (p.twinT > 0) { p.twinT -= dt; if (p.twinT <= 0) doWhirl(p.skills.whirl); }
@@ -1425,12 +1581,20 @@ function updatePlayer(dt) {
     p.dashT -= dt;
     moveSafe(p, p.dvx * dt * mobility, p.dvy * dt * mobility);
     fx.push({ k: 'ghost', x: p.x, y: p.y, a: p.face, t: 0, max: 0.22 });
-    for (const e of enemies) if (e.hp > 0 && e.lastDash !== dashSeq && dist2(e, p) < (e.r + p.r + 12) ** 2) { e.lastDash = dashSeq; hitEnemy(e, p.dashMult, { kb: 220, ang: p.face }); }
+    for (const e of enemies) if (e.hp > 0 && e.state !== 'fade' && e.lastDash !== dashSeq && dist2(e, p) < (e.r + p.r + 12) ** 2) { e.lastDash = dashSeq; hitEnemy(e, p.dashMult, { kb: 220, ang: p.face }); }
   } else if (p.moving) {
     const sp = 205 * s.mspd * mobility * Math.min(1, mag) * (p.swingT > 0 ? 0.85 : 1);
     moveEnt(p, input.vx / mag * sp * dt, input.vy / mag * sp * dt);
     if (p.swingT <= 0) p.face = Math.atan2(input.vy, input.vx);
     p.walk += dt * sp / 26;
+  }
+  if (p.chainPull) {
+    const pull = p.chainPull, src = pull.source, a = angTo(p, src);
+    const gap = Math.max(0, Math.sqrt(dist2(p, src)) - p.r - src.r);
+    const travel = Math.min(gap, 640 * Math.min(dt, pull.t));
+    moveSafe(p, Math.cos(a) * travel, Math.sin(a) * travel);
+    pull.t -= dt;
+    if (pull.t <= 0) p.chainPull = null;
   }
   if (input.atk && p.atkCd <= 0) swing();
   while (input.queue.length) useSkill(input.queue.shift());
@@ -1523,12 +1687,36 @@ function drawHazards() {
     if (h.cancelled) continue;
     const p = clamp(h.t / h.max, 0, 1);
     if (h.k === 'circle') {
-      ctx.fillStyle = `rgba(229,72,77,${0.12 + 0.22 * p})`; ctx.beginPath(); ctx.arc(h.x, h.y, h.r * p, 0, TAU); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,110,110,.75)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.stroke();
+      ctx.save();
+      ctx.globalAlpha *= 0.12 + 0.22 * p;
+      ctx.fillStyle = h.color ?? '#e5484d'; ctx.beginPath(); ctx.arc(h.x, h.y, h.r * p, 0, TAU); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = h.color ? h.color + 'bf' : 'rgba(255,110,110,.75)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, TAU); ctx.stroke();
     } else if (h.k === 'line') {
       ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.a);
       ctx.fillStyle = `rgba(229,72,77,${0.1 + 0.25 * p})`; ctx.fillRect(0, -h.w / 2, h.len, h.w);
       ctx.strokeStyle = 'rgba(255,110,110,.6)'; ctx.lineWidth = 1.5; ctx.strokeRect(0, -h.w / 2, h.len, h.w);
+      ctx.restore();
+    } else if (h.k === 'waxPool') {
+      ctx.save();
+      ctx.beginPath();
+      for (let ty = Math.floor((h.y - h.r - 12) / TILE); ty <= Math.floor((h.y + h.r) / TILE); ty++) {
+        for (let tx = Math.floor((h.x - h.r) / TILE); tx <= Math.floor((h.x + h.r) / TILE); tx++) {
+          if (!isWallT(tx, ty)) ctx.rect(tx * TILE, ty * TILE, TILE, TILE);
+        }
+      }
+      ctx.clip();
+      ctx.globalAlpha *= Math.min(1, (h.max - h.t) * 4);
+      paintEllipse(h.x, h.y, h.r, h.r, '#a53d237c');
+      paintEllipse(h.x, h.y, h.r * 0.82, h.r * 0.77, '#ec7e3972');
+      for (let i = 0; i < 8; i++) {
+        const a = i * 2.4, r = h.r * (0.23 + i * 0.07);
+        const x = h.x + Math.cos(a) * r, y = h.y + Math.sin(a) * r;
+        const height = 9 + Math.sin(h.t * 17 + i) * 4;
+        paintShape([[x - 5, y], [x - 1, y - height], [x + 2, y - height * 0.4], [x + 5, y]], '#ff8b42');
+        paintEllipse(x, y - 2, 2, 3, '#ffd597');
+      }
       ctx.restore();
     }
   }
@@ -1568,6 +1756,101 @@ function paintShape(points, color) {
   ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(...points[0]);
   for (const [x, y] of points.slice(1)) ctx.lineTo(x, y);
   ctx.closePath(); ctx.fill();
+}
+function drawChain(x, y, endX, endY, link) {
+  const dx = endX - x, dy = endY - y, len = Math.hypot(dx, dy);
+  if (len < link) return;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(dy, dx));
+  ctx.strokeStyle = '#b19793'; ctx.lineWidth = link * 0.16;
+  ctx.beginPath();
+  for (let i = 0; (i + 1) * link <= len; i++) {
+    const at = (i + 0.5) * link;
+    ctx.moveTo(at + link * 0.61, 0);
+    ctx.ellipse(at, 0, link * 0.61, link * (i % 2 ? 0.1 : 0.29), 0, 0, TAU);
+  }
+  ctx.stroke(); ctx.restore();
+}
+function drawAbyssEnemy(e, t, flash) {
+  const wind = e.state === 'wind', stride = Math.sin(t * 0.017 + e.wob) * 0.19;
+  ctx.save(); ctx.translate(e.x, e.y);
+  ctx.scale(e.r * (Math.cos(e.ang) < 0 ? -1 : 1), e.r);
+  switch (e.type) {
+    case 'hound': {
+      const y = wind ? 0.26 : e.state === 'lunge' ? -0.21 : 0;
+      for (let i = 0; i < 4; i++) {
+        const x = -0.82 + i * 0.49, foot = x + (wind ? -0.28 : stride * (i % 2 ? 1 : -1));
+        paintShape([[x - 0.12, y], [x + 0.12, y], [foot + 0.1, 0.65], [foot - 0.13, 0.65]], i % 2 ? '#332637' : '#1c1621');
+      }
+      paintShape([[-1.31, y + 0.15], [-1.1, y - 0.26], [-0.55, y - 0.49], [0.3, y - 0.28], [0.76, y - 0.16], [0.41, y + 0.29], [-0.69, y + 0.33]], flash || (wind ? '#4d2e42' : '#231927'));
+      paintShape([[0.26, y - 0.18], [0.38, y - 0.69], [0.66, y - 0.41], [1.23, y - 0.18], [1.2, y + 0.11], [0.61, y + 0.2]], flash || '#342435');
+      paintShape([[0.71, y + 0.05], [1.21, y + 0.03], [1.08, y + (e.state === 'lunge' ? 0.37 : 0.16)]], '#ff8845');
+      paintEllipse(0.78, y - 0.2, 0.1, 0.07, wind ? '#ffc282' : '#ff8e43');
+      for (let i = 0; i < 4; i++) paintEllipse(-1.03 - i * 0.14, y + Math.sin(t * 0.012 + i) * 0.19, 0.06, 0.07, '#5d3a51');
+      break;
+    }
+    case 'wax': {
+      paintShape([[-0.47, -0.54], [0.4, -0.47], [0.49, 0.54], [0.28, 0.91], [0.03, 0.65], [-0.29, 0.89], [-0.57, 0.62]], flash || '#ddc9bb');
+      for (const s of [-1, 1]) {
+        const y = wind ? -1.19 : e.state === 'recover' ? 0.36 : 0.8;
+        const x = wind ? s * 0.84 : s * 0.73 + (e.state === 'recover' ? 0.4 : 0);
+        paintShape([[s * 0.34, -0.36], [s * 0.56, -0.29], [x + 0.12, y], [x - 0.11, y + 0.12]], flash || (wind ? '#fff1da' : '#bfa295'));
+      }
+      paintEllipse(0.09, -0.65, 0.37, 0.38, flash || '#f1dbca');
+      paintShape([[0.12, -0.82], [0.42, -0.75], [0.29, -0.43], [0.15, -0.49]], '#a28683');
+      paintShape([[-0.07, -0.99], [0.02 + stride * 0.3, -1.48], [0.2, -1.12], [0.13, -0.99]], '#ff9a4a');
+      paintEllipse(0.07, -1.09, 0.07, 0.12, '#ffe3a4');
+      break;
+    }
+    case 'shade': {
+      const blade = wind ? -0.91 : 0.47 + stride;
+      paintShape([[-0.25, -0.68], [0.27, -0.72], [0.47, -0.23], [0.37, 0.2], [0.66, 0.92], [0.19, 0.6], [-0.09, 1.07], [-0.21, 0.71], [-0.68 + stride, 0.95], [-0.43, 0.17]], flash || (wind ? '#563965' : '#352241'));
+      paintEllipse(0.12, -0.66, 0.36, 0.39, flash || '#1a1220');
+      paintShape([[-0.01, -0.72], [0.4, -0.7], [0.31, -0.64], [0.03, -0.65]], '#f3e5ff');
+      paintShape([[0.24, -0.18], [0.64, -0.04], [1.27, blade], [0.86, blade + 0.37], [0.4, 0.35]], wind ? '#ad87be' : '#533661');
+      break;
+    }
+    case 'prisoner': {
+      const handX = wind ? 0.52 : 0.79, handY = wind ? -0.97 : 0.37;
+      paintShape([[-0.73, -0.42], [0.62, -0.44], [0.7, 0.53], [0.29, 0.74], [0.08, 0.57], [-0.52, 0.83]], flash || '#67505b');
+      for (const y of [-0.18, 0.19, 0.48]) paintShape([[-0.63, y], [0.63, y - 0.12], [0.65, y + 0.07], [-0.55, y + 0.14]], '#352733');
+      paintEllipse(0.17, -0.62, 0.37, 0.43, flash || '#6d453b');
+      paintShape([[0.09, -0.9], [0.46, -0.8], [0.53, -0.48], [0.21, -0.3], [0.12, -0.48]], '#ac7761');
+      paintEllipse(0.39, -0.66, 0.11, 0.049, '#240f19');
+      paintShape([[0.44, -0.4], [handX + 0.14, handY], [handX - 0.14, handY - 0.05], [0.2, -0.18]], flash || '#98756d');
+      paintEllipse(handX, handY, 0.15, 0.15, '#6b5b65');
+      const swing = t * 0.018;
+      drawChain(handX, handY, wind ? handX + Math.cos(swing) * 0.92 : 0.51, wind ? -1.3 + Math.sin(swing) * 0.31 : 0.94, 0.14);
+      break;
+    }
+    case 'moth': {
+      const spread = e.telegraph ? 1.56 : 1.12 + Math.sin(t * 0.028 + e.wob) * 0.31;
+      for (const s of [-1, 1]) {
+        paintShape([[0, -0.35], [s * spread, -0.84], [s * spread * 0.82, 0.43], [s * 0.62, 0.74], [0, 0.37]], flash || (e.telegraph ? '#bdb4c4' : '#847887'));
+        paintEllipse(s * spread * 0.61, -0.11, 0.27, 0.32, '#4b3b50');
+        paintEllipse(s * spread * 0.61, -0.12, 0.16, 0.21, '#cbbabf');
+        paintEllipse(s * spread * 0.61, -0.12, 0.08, 0.12, '#3a2b40');
+        paintShape([[s * 0.08, -0.45], [s * 0.42, -1.13], [s * 0.28, -1.05], [s * 0.04, -0.64]], '#d4c8ca');
+      }
+      paintEllipse(0, 0.03, 0.22, 0.62, flash || '#5d4f60');
+      paintEllipse(0, -0.52, 0.23, 0.23, '#b6adb6');
+      break;
+    }
+    case 'obsidian': {
+      const raised = wind || (e.state === 'swing' && e.st <= 0.1);
+      paintShape([[-0.79, -0.45], [-0.44, -0.61], [0.35, -0.55], [0.79, -0.31], [0.52, 0.74], [0.29, 0.93], [0.02, 0.55], [-0.27, 0.94], [-0.6, 0.68]], flash || '#35293e');
+      paintShape([[-0.65, -0.35], [0.23, -0.48], [0.47, -0.04], [0.18, 0.55], [-0.47, 0.51], [-0.53, 0.07]], flash || '#1d1724');
+      paintShape([[-0.46, -0.06], [-0.05, 0.06], [0.12, 0.35], [-0.12, 0.24], [-0.3, 0.43], [-0.16, 0.14]], '#bb354a');
+      paintShape([[-0.31, -0.61], [-0.24, -0.99], [0.16, -1.12], [0.44, -0.83], [0.39, -0.5], [0.03, -0.38]], flash || '#594963');
+      paintShape([[0.01, -0.76], [0.44, -0.79], [0.36, -0.66], [0.11, -0.66]], raised ? '#ff886e' : '#d74056');
+      ctx.save(); ctx.translate(0.56, 0.18); ctx.rotate(raised ? -1.09 : e.state === 'swing' ? 0.35 : -0.38);
+      paintShape([[-0.53, -0.05], [1, -0.05], [1, 0.075], [-0.53, 0.075]], '#9d6b65');
+      paintShape([[0.78, -0.12], [0.9, -0.43], [1.28, -0.56], [1.55, -0.22], [1.58, 0.2], [1.1, 0.45], [0.98, 0.13]], flash || (raised ? '#795466' : '#4d3a52'));
+      paintShape([[1.28, -0.56], [1.55, -0.22], [1.58, 0.2], [1.1, 0.45], [1.42, 0.12], [1.39, -0.23]], '#a16c7a');
+      ctx.restore();
+      break;
+    }
+  }
+  ctx.restore();
 }
 function drawCathedralEnemy(e, t, flash) {
   ctx.save(); ctx.translate(e.x, e.y);
@@ -1719,14 +2002,64 @@ function drawArchbishop(e, t, flash) {
   }
   ctx.restore();
 }
+function drawDark(e, t, flash) {
+  const casting = e.state === 'seq', phase = e.seqT;
+  const pulse = casting && e.pattern === 'darkness' ? Math.min(phase / 0.8, (1.1 - phase) / 0.3) * 0.34 : 0;
+  const opening = casting && e.pattern === 'darkRing' ? Math.min(phase / 0.6, 1) * 0.27 : 0;
+  const arms = casting && e.pattern === 'shadowArms', summoning = casting && e.pattern === 'summon';
+  const angry = e.phase === 2, sway = Math.sin(t * 0.006 + e.wob) * 0.09;
+  ctx.save(); ctx.translate(e.x, e.y); ctx.scale(e.r * (1 + pulse), e.r * (1 + pulse));
+  for (let i = -2; i <= 2; i++) {
+    const x = i * 0.29, beat = Math.sin(t * 0.009 + i) * 0.15;
+    const tip = x * 1.9 + sway + (arms ? Math.cos(e.ang) * 0.63 : 0);
+    const y = arms ? (phase < 0.8 + Math.abs(i) * 0.15 ? -0.41 + beat : 1.78 + beat) : 1.25 + beat;
+    ctx.fillStyle = flash || (arms ? '#652844' : '#211428');
+    ctx.beginPath(); ctx.moveTo(x - 0.16, 0.3);
+    ctx.bezierCurveTo(x - 0.4, 0.9, tip - 0.38, y + 0.15, tip, y);
+    ctx.lineTo(tip + 0.14, y - 0.14); ctx.lineTo(tip + 0.03, y + 0.08); ctx.lineTo(tip + 0.26, y - 0.03);
+    ctx.bezierCurveTo(tip - 0.08, y + 0.5, x + 0.11, 0.88, x + 0.16, 0.32);
+    ctx.closePath(); ctx.fill();
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = i * TAU / 8 + sway, spread = 0.53 + opening;
+    const x = Math.cos(a) * spread, y = Math.sin(a) * spread * 0.81 - 0.15;
+    paintEllipse(x, y, 0.53, 0.5 + Math.sin(t * 0.007 + i) * 0.08, flash || (i % 2 ? '#24152c' : '#302038'));
+    paintEllipse(x * 0.78, y, 0.46, 0.42, flash || '#150e1d');
+  }
+  paintEllipse(0, -0.12, 0.83, 0.67, flash || '#120c18');
+  ctx.fillStyle = summoning || opening ? '#6e4b83' : '#43304e';
+  ctx.beginPath(); ctx.moveTo(-0.65, -0.09);
+  ctx.quadraticCurveTo(0, -0.8 - opening, 0.67, -0.09);
+  ctx.quadraticCurveTo(0, 0.46 + opening, -0.65, -0.09); ctx.fill();
+  paintEllipse(0, -0.12, 0.32, 0.31 + opening, '#09060c');
+  paintEllipse(sway, -0.12, 0.075 + opening * 0.34, 0.11, summoning ? '#f8e8ff' : '#d1c7e5');
+  for (let i = -1; i <= 1; i++) {
+    const root = i * 0.62, x = root + sway * (i + 2), y = 1.15 - Math.abs(i) * 0.28;
+    drawChain(root, 0.27, x, y, 0.11);
+    if (angry) {
+      const glow = ctx.createRadialGradient(x, y + 0.08, 0, x, y + 0.08, 0.41);
+      glow.addColorStop(0, '#e64563a8'); glow.addColorStop(1, '#e6456300');
+      paintEllipse(x, y + 0.08, 0.41, 0.41, glow);
+    }
+    paintShape([[x - 0.18, y - 0.04], [x - 0.11, y - 0.19], [x + 0.11, y - 0.19], [x + 0.18, y - 0.04],
+      [x + 0.14, y + 0.24], [x - 0.14, y + 0.24]], '#8a6879');
+    paintEllipse(x, y + 0.07, 0.114, 0.14, angry ? '#b02d4c' : '#211625');
+    if (angry) paintShape([[x - 0.07, y + 0.17], [x - 0.056, y + 0.04], [x + sway * 0.4, y - 0.074], [x + 0.07, y + 0.16]], '#ff7e74');
+  }
+  ctx.restore();
+}
 function drawEnemy(e, t) {
   const W = e.flash > 0 ? '#ffffff' : null, r = e.r;
+  const fading = e.state === 'fade';
+  if (fading) { ctx.save(); ctx.globalAlpha *= clamp(e.st / 0.5, 0, 1); }
   shadow(e.x, e.y, r);
   if (e.elite) { ctx.strokeStyle = 'rgba(242,208,75,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, r + 5, 0, TAU); ctx.stroke(); }
   const T = e.type;
   if (ETYPES[T]?.zone === 2) drawCathedralEnemy(e, t, W);
+  else if (ETYPES[T]?.zone === 3) drawAbyssEnemy(e, t, W);
   else if (T === 'crab') drawCrab(e, t, W);
   else if (T === 'archbishop') drawArchbishop(e, t, W);
+  else if (T === 'dark') drawDark(e, t, W);
   else if (T === 'slime') {
     const w = Math.sin(e.wob * 1.5) * 0.09;
     ctx.fillStyle = W || '#6f7a52'; ctx.beginPath(); ctx.ellipse(e.x, e.y + r * 0.1, r * (1 + w), r * (0.82 - w), 0, 0, TAU); ctx.fill();
@@ -1789,14 +2122,13 @@ function drawEnemy(e, t) {
     ctx.beginPath(); ctx.moveTo(e.x - r * 0.5, e.y - r * 0.2); ctx.lineTo(e.x - r * 0.1, e.y + r * 0.1); ctx.lineTo(e.x + r * 0.3, e.y - r * 0.05); ctx.lineTo(e.x + r * 0.55, e.y + r * 0.35); ctx.stroke();
     if (e.boss) for (let i = 0; i < 4; i++) { const a = -Math.PI / 2 + (i - 1.5) * 0.45; ctx.fillStyle = '#9c8a78'; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(a - 0.12) * r * 0.9, e.y + Math.sin(a - 0.12) * r * 0.9); ctx.lineTo(e.x + Math.cos(a) * r * 1.3, e.y + Math.sin(a) * r * 1.3); ctx.lineTo(e.x + Math.cos(a + 0.12) * r * 0.9, e.y + Math.sin(a + 0.12) * r * 0.9); ctx.fill(); }
     eyes(e, (e.state === 'aim' || e.state === 'rush') ? '#ff3b2f' : '#ffb054', 0.35, 0.6, e.boss ? 4 : 2.6);
-  } else if (T === 'fallen' || T === 'dark') {
-    const dark = T === 'dark';
-    ctx.fillStyle = W || (dark ? '#100b10' : '#2a1f38'); ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, TAU); ctx.fill();
-    ctx.fillStyle = W || (dark ? '#2c1519' : '#3b2c4f'); ctx.beginPath(); ctx.arc(e.x + Math.cos(e.ang) * 6, e.y + Math.sin(e.ang) * 6 - 4, r * 0.62, 0, TAU); ctx.fill();
+  } else if (T === 'fallen') {
+    ctx.fillStyle = W || '#2a1f38'; ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, TAU); ctx.fill();
+    ctx.fillStyle = W || '#3b2c4f'; ctx.beginPath(); ctx.arc(e.x + Math.cos(e.ang) * 6, e.y + Math.sin(e.ang) * 6 - 4, r * 0.62, 0, TAU); ctx.fill();
     const la = e.ang + 2.2, lx = e.x + Math.cos(la) * r * 1.1, ly = e.y + Math.sin(la) * r * 1.1;
     const g = ctx.createRadialGradient(lx, ly, 1, lx, ly, 26); g.addColorStop(0, '#ff6b6b'); g.addColorStop(1, 'rgba(255,60,60,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(lx, ly, 26, 0, TAU); ctx.fill();
-    ctx.strokeStyle = dark ? '#c6414a' : '#c9b9e0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(e.ang) * r * 0.6, e.y + Math.sin(e.ang) * r * 0.6); ctx.lineTo(e.x + Math.cos(e.ang) * (r + 34), e.y + Math.sin(e.ang) * (r + 34)); ctx.stroke();
+    ctx.strokeStyle = '#c9b9e0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(e.ang) * r * 0.6, e.y + Math.sin(e.ang) * r * 0.6); ctx.lineTo(e.x + Math.cos(e.ang) * (r + 34), e.y + Math.sin(e.ang) * (r + 34)); ctx.stroke();
     eyes(e, '#ff4d4d', 0.35, 0.7, 2.4);
   }
   if (!e.boss && e.hp < e.maxHp) {
@@ -1805,6 +2137,7 @@ function drawEnemy(e, t) {
     ctx.fillStyle = e.elite ? '#f2d04b' : '#e5484d'; ctx.fillRect(e.x - w / 2, e.y - r - 12, w * Math.max(0, e.hp / e.maxHp), 4);
   }
   if (e.elite) { ctx.font = `700 11px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillStyle = '#f2d04b'; ctx.fillText(e.name, e.x, e.y - r - 17); }
+  if (fading) ctx.restore();
 }
 function drawPlayer(t) {
   const p = player;
@@ -1843,6 +2176,11 @@ function drawPlayer(t) {
   }
 }
 function drawShots() {
+  for (const s of eshots) if (s.chain) drawChain(s.chain.x, s.chain.y, s.x, s.y, 9);
+  if (player.chainPull) {
+    const src = player.chainPull.source;
+    drawChain(src.x, src.y, player.x, player.y, 9);
+  }
   ctx.globalCompositeOperation = 'lighter';
   for (const s of pshots) {
     const g = ctx.createRadialGradient(s.x, s.y, 1, s.x, s.y, s.r * 2.6); g.addColorStop(0, '#fff0d0'); g.addColorStop(0.35, '#ffb054'); g.addColorStop(1, 'rgba(255,120,40,0)');
@@ -1899,7 +2237,7 @@ function drawTexts() {
 }
 function drawLight(t) {
   const px = (player.x - camX) * ZOOM + VW / 2, py = (player.y - camY) * ZOOM + VH / 2;
-  const R = player.stats.light * ZOOM * (1 + 0.025 * Math.sin(t * 0.009) + 0.015 * Math.sin(t * 0.023));
+  const R = lightRadius() * ZOOM * (1 + 0.025 * Math.sin(t * 0.009) + 0.015 * Math.sin(t * 0.023));
   const g = ctx.createRadialGradient(px, py, R * 0.18, px, py, R);
   g.addColorStop(0, 'rgba(7,6,11,0)'); g.addColorStop(0.55, 'rgba(7,6,11,0.22)'); g.addColorStop(1, 'rgba(7,6,11,0.84)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, VW, VH);
@@ -2076,6 +2414,8 @@ function updateHud(force) {
   setTxt($('hpBar').lastElementChild, 'hpt', `${fmt(Math.max(0, p.hp))} / ${fmt(p.maxHp)}`);
   const paralyzed = p.paralysis > 0;
   if (hudCache.paralyzed !== paralyzed) { hudCache.paralyzed = paralyzed; $('paralysis').classList.toggle('hidden', !paralyzed); }
+  const darkened = p.darkness > 0;
+  if (hudCache.darkened !== darkened) { hudCache.darkened = darkened; $('darkness').classList.toggle('hidden', !darkened); }
   setW($('xpBar').firstElementChild, 'xpw', clamp(p.xp / p.xpNext, 0, 1));
   setTxt($('lvLabel'), 'lv', 'Lv ' + p.lv);
   setTxt($('floorLabel').firstChild, 'fl', `地下 ${run.floor}階`);
