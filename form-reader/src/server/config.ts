@@ -1,4 +1,5 @@
 // 環境変数から読み取り方法を決める。値はサーバーの中だけで使い、画面には渡さない。
+import type { FormRef } from "../reader/definition";
 import { ReadError } from "../reader/errors";
 import { createAnthropicModel } from "../reader/models/anthropic";
 import { createMockModel } from "../reader/models/mock";
@@ -29,13 +30,18 @@ export function describeReader(env: Env = process.env): ReaderStatus {
   };
 }
 
-export async function createModel(
-  form: { formId: string; version: string },
-  env: Env = process.env,
-): Promise<FormReadingModel> {
-  const status = describeReader(env);
-  if (status.problem) throw new ReadError("CONFIG_INVALID", status.problem);
-  if (status.mode === "mock") return createMockModel(await loadMockResponse(form.formId, form.version));
+/** 指定された帳票を読み取るモデル。モックのときは、その帳票の固定結果を返す */
+export async function createModel(form: FormRef, env: Env = process.env): Promise<FormReadingModel> {
+  if (describeReader(env).mode === "mock" && !describeReader(env).problem) {
+    return createMockModel(await loadMockResponse(form.formId, form.version));
+  }
+  return createAiModel(env);
+}
+
+/** 実モデル。設定が足りなければ、足りない設定名を伝える */
+export function createAiModel(env: Env = process.env): FormReadingModel {
+  const { problem } = describeReader(env);
+  if (problem) throw new ReadError("CONFIG_INVALID", problem);
   return createAnthropicModel({
     apiKey: env.ANTHROPIC_API_KEY!,
     modelId: env.READER_MODEL_ID!,

@@ -1,13 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReadFailure } from "@/app/api/read/route";
-import type { FormDefinition } from "@/reader/definition";
-import type { ReadResult } from "@/reader/types";
+import type { ReadResponse } from "@/app/api/read/route";
+import type { FormRef } from "@/reader/definition";
+import type { IdentifyResult } from "@/reader/identify";
 import type { ReaderStatus } from "@/server/config";
+import type { RegisteredForm } from "@/server/form-store";
+import type { Failure } from "@/server/http";
 import { CameraScreen } from "./camera-screen";
+import { FormChooser } from "./form-chooser";
+import { FormList } from "./form-list";
 import { downloadBlob, fileTimestamp, findPhotoProblem, rotatePhoto } from "./photo-file";
 import { ReviewScreen } from "./review-screen";
+import { ScreenHeading } from "./screen-heading";
 
 interface Photo {
   blob: Blob;
@@ -19,14 +24,21 @@ interface Problem {
   detail?: string;
 }
 
-export function FormReaderApp({ definition, reader }: { definition: FormDefinition; reader: ReaderStatus }) {
-  const [screen, setScreen] = useState<"start" | "camera" | "preview" | "review">("start");
+/** 実行中の処理。readingAs は読み取っている帳票の名前。null の間は、どの帳票かを見分けている */
+interface Work {
+  controller: AbortController;
+  readingAs: string | null;
+}
+
+export function FormReaderApp({ forms, brokenForms, reader }: { forms: RegisteredForm[]; brokenForms: string[]; reader: ReaderStatus }) {
+  const [screen, setScreen] = useState<"start" | "camera" | "preview" | "choose" | "review">("start");
   const [photo, setPhoto] = useState<Photo | null>(null);
-  const [result, setResult] = useState<ReadResult | null>(null);
+  const [result, setResult] = useState<ReadResponse | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [reading, setReading] = useState<AbortController | null>(null);
+  const [identified, setIdentified] = useState<IdentifyResult | null>(null);
+  const [work, setWork] = useState<Work | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const formPath = `/forms/${definition.formId}/${definition.version}`;
+  const sampleForm = forms.find((form) => form.hasSample)?.definition;
 
   useEffect(() => () => (photo ? URL.revokeObjectURL(photo.url) : undefined), [photo]);
 
@@ -38,6 +50,7 @@ export function FormReaderApp({ definition, reader }: { definition: FormDefiniti
       return;
     }
     setProblem(null);
+    setIdentified(null);
     setPhoto({ blob, url: URL.createObjectURL(blob) });
     setScreen("preview");
   };
@@ -46,7 +59,7 @@ export function FormReaderApp({ definition, reader }: { definition: FormDefiniti
 
   const openSample = async () => {
     try {
-      const response = await fetch(`${formPath}/sample`);
+      const response = await fetch(`/forms/${sampleForm!.formId}/${sampleForm!.version}/sample`);
       if (!response.ok) throw new Error();
       await acceptPhoto(await response.blob());
     } catch {
@@ -54,36 +67,55 @@ export function FormReaderApp({ definition, reader }: { definition: FormDefiniti
     }
   };
 
-  const read = async () => {
+  /** 帳票を見分けてから読み取る。form を渡すと、見分けずにその帳票として読み取る */
+  const read = async (form: FormRef | null) => {
     if (!photo) return;
     const controller = new AbortController();
-    setReading(controller);
-    setProblem(null);
-    try {
+    const post = async <T,>(path: string, fields: Record<string, string>): Promise<T | null> => {
       const body = new FormData();
       body.set("photo", photo.blob, "photo");
-      body.set("formId", definition.formId);
-      body.set("version", definition.version);
-      const response = await fetch("/api/read", { method: "POST", body, signal: controller.signal });
-      const data = (await response.json()) as ReadResult | ReadFailure;
-      if ("error" in data) {
+      for (const [name, value] of Object.entries(fields)) body.set(name, value);
+      const response = await fetch(path, { method: "POST", body, signal: controller.signal });
+      const data = (await response.json()) as T | Failure;
+      if (typeof data === "object" && data !== null && "error" in data) {
         setProblem(data.error);
-      } else {
-        setResult(data);
-        setScreen("review");
+        return null;
       }
+      return data;
+    };
+
+    const titleOf = (found: IdentifyResult | null, ref: FormRef) =>
+      found?.candidates.find((candidate) => candidate.formId === ref.formId)?.title ?? ref.formId;
+
+    setWork({ controller, readingAs: form && titleOf(identified, form) });
+    setProblem(null);
+    try {
+      let target = form;
+      if (!target) {
+        const found = await post<IdentifyResult>("/api/identify", {});
+        if (!found) return;
+        setIdentified(found);
+        if (!found.match) return setScreen("choose");
+        target = found.match;
+        setWork({ controller, readingAs: titleOf(found, target) });
+      }
+      const data = await post<ReadResponse>("/api/read", { formId: target.formId, version: target.version });
+      if (!data) return;
+      setResult(data);
+      setScreen("review");
     } catch {
       if (!controller.signal.aborted) {
         setProblem({ message: "サーバーと通信できませんでした。通信状態を確認して、もう一度読み取ってください。" });
       }
     } finally {
-      setReading(null);
+      setWork(null);
     }
   };
 
   const restart = useCallback(() => {
     setPhoto(null);
     setResult(null);
+    setIdentified(null);
     setProblem(null);
     setScreen("start");
   }, []);
@@ -91,14 +123,7 @@ export function FormReaderApp({ definition, reader }: { definition: FormDefiniti
   return (
     <>
       <header className="app-header">
-        <div>
-          <h1>帳票の読み取り</h1>
-          <p>
-            {definition.title}
-            <span className="form-id">{definition.formId}　版 {definition.version}</span>
-          </p>
-        </div>
-        <a href={formPath} target="_blank" rel="noreferrer">印刷用の帳票を開く</a>
+        <h1>帳票の読み取り</h1>
       </header>
       <ReaderNotice reader={reader} />
 
@@ -124,6 +149,7 @@ export function FormReaderApp({ definition, reader }: { definition: FormDefiniti
         )}
 
         {screen === "start" && (
+          <>
           <section className="start">
             <ScreenHeading>記入済みの帳票を撮影してください</ScreenHeading>
             <p>用紙を平らな場所に置き、全体が写るように真上から撮ります。</p>
@@ -131,26 +157,28 @@ export function FormReaderApp({ definition, reader }: { definition: FormDefiniti
               カメラで撮影する
             </button>
             <button type="button" className="button large" onClick={pickFile}>画像を選ぶ</button>
-            <button type="button" className="button large" onClick={openSample}>記入済みサンプルで試す</button>
-            <p className="muted">画像は JPEG か PNG、15MB までです。</p>
+            {sampleForm && <button type="button" className="button large" onClick={openSample}>記入済みサンプルで試す</button>}
+            <p className="muted">画像は JPEG か PNG、15MB までです。どの帳票かは、印刷されている文字から見分けます。</p>
           </section>
+          <FormList forms={forms} brokenForms={brokenForms} />
+          </>
         )}
 
         {screen === "preview" && photo && (
           <section className="preview">
-            <ScreenHeading>{reading ? "読み取っています…" : "写真を確認してください"}</ScreenHeading>
+            <ScreenHeading>{work ? "読み取っています…" : "写真を確認してください"}</ScreenHeading>
             <p role="status">
-              {reading
-                ? "そのままお待ちください。1分ほどかかることがあります。"
+              {work
+                ? describeWork(work)
                 : "四隅まで写っていて、文字がぶれずに読めますか。横向きのときは回転してください。"}
             </p>
             {/* eslint-disable-next-line @next/next/no-img-element -- 端末内の写真（blob URL）なので最適化の対象外 */}
-            <img src={photo.url} alt="読み取る帳票の写真" className={reading ? "busy" : undefined} />
-            {reading ? (
-              <button type="button" className="button" onClick={() => reading.abort()}>読み取りを中止する</button>
+            <img src={photo.url} alt="読み取る帳票の写真" className={work ? "busy" : undefined} />
+            {work ? (
+              <button type="button" className="button" onClick={() => work.controller.abort()}>読み取りを中止する</button>
             ) : (
               <>
-                <button type="button" className="button primary large" onClick={read}>
+                <button type="button" className="button primary large" onClick={() => read(null)}>
                   {problem ? "もう一度読み取る" : "この写真を読み取る"}
                 </button>
                 <div className="button-row">
@@ -165,8 +193,26 @@ export function FormReaderApp({ definition, reader }: { definition: FormDefiniti
           </section>
         )}
 
+        {screen === "choose" && photo && identified && (
+          <FormChooser
+            identified={identified}
+            mock={reader.mode === "mock"}
+            readingAs={work?.readingAs ?? null}
+            photoUrl={photo.url}
+            onChoose={read}
+            onAbort={() => work?.controller.abort()}
+            onRestart={restart}
+          />
+        )}
+
         {screen === "review" && photo && result && (
-          <ReviewScreen definition={definition} result={result} photoUrl={photo.url} onRestart={restart} />
+          <ReviewScreen
+            definition={result.definition}
+            result={result.result}
+            photoUrl={photo.url}
+            onChangeForm={forms.length > 1 ? () => setScreen("choose") : null}
+            onRestart={restart}
+          />
         )}
       </main>
 
@@ -186,17 +232,13 @@ function ReaderNotice({ reader }: { reader: ReaderStatus }) {
       ) : (
         <><strong>実モデルで動作中</strong>　{reader.modelId}</>
       )}
-      {!reader.templateHtml && <strong>　比較用の設定: 未記入HTMLを渡していません</strong>}
+      {!reader.templateHtml && <strong>　比較用の設定: 見本を渡していません</strong>}
     </p>
   );
 }
 
-/** 画面が切り替わったら見出しに移動し、読み上げでも切り替わりが分かるようにする */
-export function ScreenHeading({ children }: { children: React.ReactNode }) {
-  const ref = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    ref.current?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0 });
-  }, []);
-  return <h2 ref={ref} tabIndex={-1}>{children}</h2>;
+function describeWork({ readingAs }: Work): string {
+  return readingAs
+    ? `「${readingAs}」として読み取っています。1分ほどかかることがあります。`
+    : "印刷されている文字から、どの帳票かを見分けています。そのままお待ちください。";
 }

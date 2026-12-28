@@ -21,6 +21,7 @@ test("食い違いを見つける", () => {
   assert.match(problemsAfter('data-field-id="meal_side"', 'data-field-id="meal_staple"').join(), /2つ以上/);
   assert.match(problemsAfter('aria-label="体温"', 'aria-label="脈拍"').join(), /表示名/);
   assert.match(problemsAfter(" ℃", " 度").join(), /単位/);
+  assert.match(problemsAfter("<h1>通所介護 利用記録</h1>", "<h1>通所介護 日誌</h1>").join(), /見分ける条件「通所介護 利用記録」/);
   assert.match(problemsAfter("</span>未実施", "</span>中止").join(), /選択肢/);
   assert.match(problemsAfter('data-form-version="1.0"', 'data-form-version="2.0"').join(), /版/);
   assert.match(problemsAfter("</body>", '<script src="https://example.com/a.js"></script></body>').join(), /外部/);

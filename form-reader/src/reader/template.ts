@@ -19,8 +19,18 @@ export function findTemplateProblems({ definition, html }: FormTemplate): string
     );
   }
 
-  if (root.querySelector("script, link, iframe") || /(?:https?:)?\/\/[\w-]+\./.test(html)) {
+  // 印刷された文字としてのURLは参照ではないので、属性とスタイルだけを見る
+  const references = [
+    ...root.querySelectorAll("*").map((element) => element.rawAttrs),
+    ...root.querySelectorAll("style").map((style) => style.textContent),
+  ];
+  if (root.querySelector("script, link, iframe") || references.some((text) => /(?:https?:)?\/\/[\w-]+\./.test(text))) {
     problems.push("HTMLがスクリプトや外部のURLを参照しています（単体で完結させてください）");
+  }
+
+  const allText = compact(root.querySelector("body")?.textContent ?? "");
+  for (const mark of definition.marks) {
+    if (!allText.includes(compact(mark))) problems.push(`見分ける条件「${mark}」がHTMLの本文にありません`);
   }
 
   const cells = root.querySelectorAll("[data-field-id]");

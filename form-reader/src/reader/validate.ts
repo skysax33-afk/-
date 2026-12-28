@@ -10,7 +10,7 @@ export function validateModelOutput(
   definition: FormDefinition,
   outputText: string,
 ): { fields: FieldReading[]; warnings: string[] } {
-  const candidates = parseCandidates(outputText);
+  const candidates = parseRecords(outputText, "fields");
   const knownIds = new Set(definition.fields.map((field) => field.id));
   if (!candidates.some((candidate) => knownIds.has(String(candidate.field_id)))) {
     throw unusable("この帳票の項目が1つも含まれていません");
@@ -31,16 +31,17 @@ export function validateModelOutput(
   return { fields, warnings };
 }
 
-function parseCandidates(outputText: string): Candidate[] {
+/** AIが返したJSON（{ [key]: [{…}, …] }）から、一覧を取り出す */
+export function parseRecords(outputText: string, key: string): Record<string, unknown>[] {
   let output: unknown;
   try {
     output = JSON.parse(outputText);
   } catch {
     throw unusable("JSONとして読めません");
   }
-  const fields = isObject(output) ? output.fields : undefined;
-  if (!Array.isArray(fields)) throw unusable("項目の一覧（fields）がありません");
-  return fields.filter(isObject);
+  const records = isObject(output) ? output[key] : undefined;
+  if (!Array.isArray(records)) throw unusable(`一覧（${key}）がありません`);
+  return records.filter(isObject);
 }
 
 function validateField(field: FieldDefinition, candidate: Candidate): FieldReading {

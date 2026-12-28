@@ -2,6 +2,7 @@
   "formId": "day-service-record",
   "version": "1.0",
   "title": "通所介護 利用記録",
+  "marks": ["通所介護 利用記録"],
   "fields": [
     { "id": "usage_date", "label": "利用日", "type": "date" },
     { "id": "user_name", "label": "利用者名", "type": "text" },

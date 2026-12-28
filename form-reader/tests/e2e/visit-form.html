@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- 登録のテストで、PDFや写真にして使う架空の帳票。1ページ目は送付状で、帳票は2ページ目 -->
+<html lang="ja">
+<meta charset="utf-8">
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  body { margin: 0; font-family: "Yu Gothic", "Hiragino Sans", "Noto Sans JP", "IPAGothic", sans-serif; }
+  section { position: relative; width: 210mm; height: 296mm; break-after: page; }
+  section:last-child { break-after: auto; }
+  section > * { position: absolute; margin: 0; font-size: 12pt; }
+  h1 { font-size: 20pt; }
+  .box { border: 0.3mm solid #000; box-sizing: border-box; }
+</style>
+<section id="cover"><h1 style="left: 20mm; top: 30mm">送付状</h1></section>
+<section id="form">
+  <p style="left: 160mm; top: 15mm">様式第7号</p>
+  <h1 style="left: 20mm; top: 25mm">訪問時 健康観察票</h1>
+  <p style="left: 22mm; top: 50mm">氏名</p><div class="box" style="left: 60mm; top: 45mm; width: 130mm; height: 15mm"></div>
+  <p style="left: 22mm; top: 65mm">訪問日</p><div class="box" style="left: 60mm; top: 60mm; width: 130mm; height: 15mm"></div>
+  <p style="left: 22mm; top: 80mm">体温</p><div class="box" style="left: 60mm; top: 75mm; width: 130mm; height: 15mm"></div><p style="left: 180mm; top: 80mm">℃</p>
+  <p style="left: 22mm; top: 95mm">服薬</p><div class="box" style="left: 60mm; top: 90mm; width: 130mm; height: 15mm"></div><p style="left: 70mm; top: 95mm">□ 済　　□ 未</p>
+  <p style="left: 22mm; top: 115mm">a. 変わりなし</p>
+  <p style="left: 22mm; top: 123mm">b. 食欲がない</p>
+  <p style="left: 22mm; top: 131mm">c. 痛みがある</p>
+  <p style="left: 125mm; top: 120mm">本日の状態</p><div class="box" style="left: 160mm; top: 113mm; width: 30mm; height: 20mm"></div>
+</section>
+</html>

@@ -6,6 +6,8 @@ export type ReadErrorCode =
   | "REQUEST_INVALID"
   | "TEMPLATE_NOT_FOUND"
   | "TEMPLATE_INVALID"
+  | "FORM_INVALID"
+  | "FORM_CONFLICT"
   | "CONFIG_INVALID"
   | "AI_REJECTED"
   | "AI_BUSY"

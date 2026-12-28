@@ -7,6 +7,7 @@
   --rule: #c3ccc5;
   --accent: #17624a;
   --accent-dark: #0f4a37;
+  --mark: #2f55a4;
   --attention: #8a4b00;
   --attention-line: #dc9a2b;
   --attention-bg: #fff5de;
@@ -38,15 +39,13 @@ a { color: var(--accent); }
 .app-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: end;
+  align-items: center;
   justify-content: space-between;
   gap: 4px 16px;
   padding: 12px max(16px, env(safe-area-inset-left));
   background: var(--paper);
   border-bottom: 2px solid var(--ink);
 }
-.app-header p { font-size: 0.875rem; }
-.form-id { margin-left: 0.75em; color: var(--muted); font-size: 0.8125rem; }
 .app-header a { padding: 8px 0; font-size: 0.875rem; }
 
 .reader-notice { padding: 8px 16px; font-size: 0.8125rem; line-height: 1.5; border-bottom: 1px solid var(--rule); }
@@ -70,6 +69,9 @@ main.wide { max-width: 1240px; }
   cursor: pointer;
 }
 .button:hover { background: #f4f6f3; }
+a.button { display: grid; place-items: center; text-align: center; text-decoration: none; }
+.button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.button:disabled { opacity: 0.5; cursor: default; }
 .button.primary { border-color: var(--accent); background: var(--accent); color: #fff; }
 .button.primary:hover { background: var(--accent-dark); }
 .button.large { width: 100%; min-height: 56px; font-size: 1.0625rem; }
@@ -89,6 +91,19 @@ main.wide { max-width: 1240px; }
 .preview img.busy { opacity: 0.55; }
 .preview .button-row .button { flex: 1; }
 .preview .link { justify-self: center; font-size: 0.875rem; }
+
+.form-list { display: grid; gap: 14px; margin-top: 36px; }
+.form-list h2 { font-size: 1.125rem; }
+.form-list ul { margin: 0; padding: 0; list-style: none; background: var(--paper); border: 1px solid var(--rule); }
+.form-list li { padding: 14px 16px 8px; }
+.form-list li + li { border-top: 1px solid var(--rule); }
+.form-list h3 { font-size: 1rem; }
+.form-list .button-row { gap: 0 20px; font-size: 0.875rem; }
+.form-list .button-row > * { display: inline-flex; align-items: center; min-height: 44px; padding: 0; }
+.candidates { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.candidates .button { display: grid; gap: 2px; width: 100%; padding: 12px 16px; text-align: left; }
+.candidates .muted { font-weight: 400; }
+.start > img { width: 100%; max-height: 50dvh; object-fit: contain; border: 1px solid var(--rule); background: #d6dad5; }
 
 /* 撮影 */
 .camera { position: fixed; inset: 0; z-index: 10; display: grid; grid-template-rows: auto 1fr auto; background: #101412; color: #fff; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
@@ -116,6 +131,7 @@ main.wide { max-width: 1240px; }
 /* 確認 */
 .review { display: grid; gap: 20px; }
 .review-body { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.form-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0 16px; font-size: 0.875rem; }
 .count { margin-left: 0.5em; padding: 2px 8px; border-radius: 4px; background: var(--attention-bg); color: var(--attention); white-space: nowrap; }
 .photo-pane { position: sticky; top: 0; z-index: 2; margin: -24px -16px 0; background: #cdd2cc; border-bottom: 1px solid var(--rule); }
 .photo-scroll { height: 36dvh; overflow: auto; overscroll-behavior: contain; }
@@ -156,7 +172,70 @@ main.wide { max-width: 1240px; }
 .record h3 { color: var(--accent); scroll-margin-top: calc(36dvh + 24px); }
 .record pre { margin: 0; padding: 12px; overflow-x: auto; background: #f3f5f2; font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 0.8125rem; line-height: 1.6; }
 
+/* 帳票の登録 */
+.register { display: grid; gap: 24px; }
+.stage-pane { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.tools { display: grid; grid-template-columns: 1fr 1fr; }
+.tool { min-height: 44px; padding: 8px 12px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; }
+.tool:first-child { border-right: 0; border-radius: 6px 0 0 6px; }
+.tool:last-child { border-radius: 0 6px 6px 0; }
+.tool.for-mark[aria-pressed="true"] { background: var(--mark); color: #fff; }
+.tool.for-field[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.tool-hint { font-size: 0.875rem; }
+.stage-scroll { container-type: size; height: 62dvh; overflow: auto; background: #cdd2cc; border: 1px solid var(--rule); }
+.stage { position: relative; width: calc(min(100cqw, 100cqh * var(--ratio)) * var(--zoom)); aspect-ratio: var(--ratio); margin: 0 auto; background: #fff; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; }
+.stage.panning { cursor: default; touch-action: auto; }
+.stage img { display: block; width: 100%; height: 100%; pointer-events: none; }
+.region { --tone: var(--accent); position: absolute; border: 2px solid var(--tone); background: color-mix(in srgb, var(--tone) 10%, transparent); }
+.region.for-mark { --tone: var(--mark); }
+.region.for-options { border-style: dashed; }
+.region.invalid { --tone: var(--error); }
+.region.drawing { --tone: var(--ink); border-style: dashed; }
+.region.selected { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--tone); }
+.region.adjustable { cursor: move; }
+.region .region-tag { position: absolute; left: -2px; top: -2px; min-width: 1.6em; padding: 0 4px; background: var(--tone); color: #fff; font-size: 0.75rem; font-weight: 700; line-height: 1.5; text-align: center; white-space: nowrap; pointer-events: none; }
+/* 印刷された文字を隠さないよう、文字のある枠では札を外に出す */
+.region.printed .region-tag { top: auto; bottom: 100%; }
+/* 隣の欄を囲む邪魔にならないよう、つまみは枠の外にあまり出さない */
+.region i { position: absolute; width: 16px; height: 16px; }
+.region i::after { content: ""; position: absolute; inset: 3px; border: 2px solid var(--tone); background: #fff; }
+.region i[data-corner="nw"] { left: -7px; top: -7px; cursor: nwse-resize; }
+.region i[data-corner="ne"] { right: -7px; top: -7px; cursor: nesw-resize; }
+.region i[data-corner="sw"] { left: -7px; bottom: -7px; cursor: nesw-resize; }
+.region i[data-corner="se"] { right: -7px; bottom: -7px; cursor: nwse-resize; }
+@media (pointer: coarse) {
+  .region i { width: 32px; height: 32px; margin: -8px; }
+  .region i::after { inset: 9px; }
+}
+.page-picker { display: flex; align-items: center; gap: 8px; font-size: 0.875rem; white-space: nowrap; }
+
+.register-body { display: grid; gap: 22px; min-width: 0; align-content: start; }
+.register-body input, .register-body textarea, .register-body select, .page-picker select { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #7d8a82; border-radius: 4px; background: var(--paper); color: inherit; font: inherit; }
+.register-body textarea { resize: vertical; }
+.register-body summary { padding: 8px 0; font-size: 0.875rem; cursor: pointer; }
+.stacked { display: grid; gap: 4px; font-size: 0.875rem; font-weight: 600; }
+.stacked input, .stacked textarea, .stacked select { font-size: 1rem; font-weight: 400; }
+.region-list { display: grid; gap: 6px; }
+.region-list h2 { font-size: 1.0625rem; }
+.region-list ol { margin: 0; padding: 0; list-style: none; background: var(--paper); border: 1px solid var(--ink); }
+.region-item + .region-item { border-top: 1px solid var(--rule); }
+.region-item.attention { background: var(--attention-bg); }
+.region-item > .field-error { padding: 0 14px 10px; }
+.region-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.region-head .region-tag { flex: none; min-width: 1.9em; padding: 0 6px; border-radius: 3px; background: var(--accent); color: #fff; font-size: 0.875rem; font-weight: 700; text-align: center; }
+.region-item.for-mark .region-tag { background: var(--mark); }
+.region-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.region-type { flex: none; color: var(--muted); font-size: 0.8125rem; }
+.region-form { display: grid; gap: 14px; padding: 4px 14px 10px; }
+.region-form .link { justify-self: start; }
+.inline-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.inline-fields .muted { grid-column: 1 / -1; }
+.options-area { display: grid; gap: 4px; justify-items: start; }
+
 @media (min-width: 900px) {
+  .register { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .stage-pane { position: sticky; top: 16px; }
+  .stage-scroll { height: calc(100dvh - 268px); min-height: 360px; }
   .review { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
   .photo-pane { top: 16px; margin: 0; border: 1px solid var(--rule); }
   .photo-scroll { height: calc(100dvh - 34px); }

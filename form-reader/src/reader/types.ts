@@ -18,7 +18,7 @@ export interface FieldReading {
 export interface ReaderInfo {
   mode: "mock" | "anthropic";
   modelId: string | null;
-  /** 未記入HTMLをAIに渡したか（比較用の設定で false にできる） */
+  /** 見本（未記入HTMLと、あれば見本画像）をAIに渡したか。比較用の設定で false にできる */
   templateHtml: boolean;
 }
 

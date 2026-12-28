@@ -3,17 +3,16 @@
 // 画面の画像がほしいときは、環境変数 E2E_SCREENSHOTS に保存先のフォルダーを指定する。
 import assert from "node:assert/strict";
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { type Browser, chromium, type Page } from "playwright";
 import sharp from "sharp";
 import { DEFAULT_FORM, loadMockResponse } from "../../src/server/form-store";
-import { type FakeReply, loadExpected, loadSample, startFakeAnthropic } from "../helpers";
-
-const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
-const DESKTOP = { viewport: { width: 1280, height: 860 } };
+import { answerIdentify, type FakeReply, loadExpected, loadSample, startFakeAnthropic } from "../helpers";
+import { registerFlow, registerOnPhoneFlow } from "./register";
+import { badge, click, DESKTOP, heading, PHONE, pick, row, screenshot, assertNoSidewaysScroll } from "./page";
 
 const servers: ChildProcess[] = [];
 
@@ -25,7 +24,7 @@ async function startApp(env: Record<string, string>): Promise<string> {
     });
   });
   // .env.local の実際の設定やキーを使わないよう、関係する変数はすべてここで上書きする
-  const clean = { READER_MODE: "mock", READER_MODEL_ID: "", ANTHROPIC_API_KEY: "", ANTHROPIC_BASE_URL: "", READER_TEMPLATE_HTML: "on" };
+  const clean = { READER_MODE: "mock", READER_MODEL_ID: "", ANTHROPIC_API_KEY: "", ANTHROPIC_BASE_URL: "", READER_TEMPLATE_HTML: "on", READER_FORMS_DIR: "" };
   const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
     env: { ...process.env, ...clean, ...env },
     stdio: ["ignore", "ignore", "inherit"],
@@ -39,28 +38,11 @@ async function startApp(env: Record<string, string>): Promise<string> {
   throw new Error("アプリが起動しませんでした（先に npm run build を実行してください）");
 }
 
-const row = (page: Page, id: string) => page.locator(`li[data-field-id="${id}"]`);
-const badge = (page: Page, id: string) => row(page, id).locator(".badge").innerText();
-const click = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
-const heading = (page: Page, name: string) => page.getByRole("heading", { name }).waitFor();
-const pick = (page: Page, name: string, mimeType: string, buffer: Buffer) =>
-  page.getByTestId("file-input").setInputFiles({ name, mimeType, buffer });
 const imageSize = (page: Page) =>
   page.locator(".preview img").evaluate(async (image: HTMLImageElement) => {
     await image.decode();
     return [image.naturalWidth, image.naturalHeight];
   });
-
-async function screenshot(page: Page, name: string, fullPage = false) {
-  if (process.env.E2E_SCREENSHOTS) {
-    await page.screenshot({ path: path.join(process.env.E2E_SCREENSHOTS, `${name}.png`), fullPage });
-  }
-}
-
-async function assertNoSidewaysScroll(page: Page) {
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  assert.equal(overflow, 0, "横にはみ出している");
-}
 
 /** モック: サンプル → 確認・修正 → JSON */
 async function reviewFlow(browser: Browser, url: string) {
@@ -254,13 +236,13 @@ async function cameraFlow(url: string) {
 }
 
 /** 実モデルの設定不足・失敗と再試行・中止（接続先は偽サーバー） */
-async function anthropicFlow(browser: Browser, url: string, requests: unknown[], setReply: (reply: FakeReply) => void) {
+async function anthropicFlow(browser: Browser, url: string, requests: unknown[], setReply: (reply: FakeReply, identified?: boolean) => void) {
   const page = await browser.newPage(DESKTOP);
   await page.goto(url);
   assert.match(await page.getByTestId("reader-notice").innerText(), /実モデルで動作中.*test-model/);
   await click(page, "記入済みサンプルで試す");
 
-  // 中止すると、エラーを出さずに写真の確認へ戻る
+  // 帳票を見分けている途中で中止すると、エラーを出さずに写真の確認へ戻る
   setReply({ delayMs: 8000 });
   await click(page, "この写真を読み取る");
   await click(page, "読み取りを中止する");
@@ -276,10 +258,15 @@ async function anthropicFlow(browser: Browser, url: string, requests: unknown[],
   await page.getByText("AIの返却を読み取り結果として使えませんでした").waitFor();
   await screenshot(page, "7-error");
 
-  setReply({ text: await loadMockResponse(DEFAULT_FORM.formId, DEFAULT_FORM.version) });
+  // 見分けたあとの読み取りで失敗しても、もう一度読み取れる
+  setReply({ status: 529 }, true);
+  await click(page, "もう一度読み取る");
+  await page.getByText("AIが混み合っているか").waitFor();
+  setReply({ text: await loadMockResponse(DEFAULT_FORM.formId, DEFAULT_FORM.version) }, true);
   await click(page, "もう一度読み取る");
   await heading(page, "読み取り結果の確認");
-  assert.equal(requests.length - cancelled, 3);
+  assert.match(await page.locator(".form-name").innerText(), /通所介護 利用記録　版 1\.0/);
+  assert.equal(requests.length - cancelled, 6, "失敗2回と、見分け・読み取りの組が2回");
   await assertNoSidewaysScroll(page);
   await screenshot(page, "8-desktop");
   await page.close();
@@ -299,7 +286,7 @@ async function missingKeyFlow(browser: Browser, url: string) {
 async function printFlow(browser: Browser, url: string) {
   const page = await browser.newPage(DESKTOP);
   await page.goto(url);
-  const [form] = await Promise.all([page.waitForEvent("popup"), page.getByRole("link", { name: "印刷用の帳票を開く" }).click()]);
+  const [form] = await Promise.all([page.waitForEvent("popup"), page.getByRole("link", { name: "未記入の帳票を開く" }).click()]);
   await form.waitForLoadState();
   assert.equal(await form.locator("[data-field-id]").count(), 10);
   const pdf = (await form.pdf({ preferCSSPageSize: true })).toString("latin1");
@@ -310,22 +297,35 @@ async function printFlow(browser: Browser, url: string) {
 }
 
 let reply: FakeReply = {};
-const api = await startFakeAnthropic(() => reply);
+/** true なら、帳票の見分けには正しく答え、読み取りにだけ reply を返す */
+let identified = false;
+const api = await startFakeAnthropic((body) => (identified && answerIdentify(body, ["通所介護 利用記録"])) || reply);
+const formsDir = await mkdtemp(path.join(tmpdir(), "form-reader-"));
+for (const name of ["a", "b"]) await cp("forms", path.join(formsDir, name), { recursive: true });
+const registerApi = await startFakeAnthropic((body) => registerReply(body));
+let registerReply: (body: unknown) => FakeReply = () => ({});
 const browser = await chromium.launch();
 try {
   const anthropic = { READER_MODE: "anthropic", READER_MODEL_ID: "test-model" };
-  const [mockUrl, modelUrl, noKeyUrl] = await Promise.all([
+  const [mockUrl, modelUrl, noKeyUrl, registerUrl, phoneUrl] = await Promise.all([
     startApp({}),
     startApp({ ...anthropic, ANTHROPIC_API_KEY: "test-key", ANTHROPIC_BASE_URL: api.url }),
     startApp(anthropic),
+    startApp({ ...anthropic, ANTHROPIC_API_KEY: "test-key", ANTHROPIC_BASE_URL: registerApi.url, READER_FORMS_DIR: path.join(formsDir, "a") }),
+    startApp({ READER_FORMS_DIR: path.join(formsDir, "b") }),
   ]);
   const flows: Record<string, Promise<void>> = {
     "確認・修正・JSON出力": reviewFlow(browser, mockUrl),
     "画像の選び直しと使えない画像": photoFlow(browser, mockUrl),
     撮影画面: cameraFlow(mockUrl),
-    "読み取りの失敗と再試行": anthropicFlow(browser, modelUrl, api.requests, (next) => (reply = next)),
+    "読み取りの失敗と再試行": anthropicFlow(browser, modelUrl, api.requests, (next, answer = false) => {
+      reply = next;
+      identified = answer;
+    }),
     "APIキーの設定不足": missingKeyFlow(browser, noKeyUrl),
     印刷用の帳票: printFlow(browser, mockUrl),
+    "PDFから登録・見分け・修正・削除": registerFlow(browser, registerUrl, registerApi.requests, (next) => (registerReply = next)),
+    "スマホで写真から登録": registerOnPhoneFlow(browser, phoneUrl),
   };
   const results = await Promise.allSettled(Object.values(flows));
   Object.keys(flows).forEach((name, index) => {
@@ -339,5 +339,7 @@ try {
 } finally {
   await browser.close();
   api.close();
+  registerApi.close();
   for (const server of servers) server.kill();
+  await rm(formsDir, { recursive: true });
 }
