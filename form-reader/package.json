@@ -1,0 +1,42 @@
+{
+  "name": "form-reader",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.9"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "dev:phone": "next dev --experimental-https -H 0.0.0.0",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "eslint",
+    "test": "node --import tsx --test \"tests/*.test.ts\"",
+    "test:e2e": "node --import tsx tests/e2e/flow.ts",
+    "make-sample": "node scripts/make-sample.mjs",
+    "prompt": "node --import tsx scripts/print-prompt.ts",
+    "compare": "node --env-file-if-exists=.env.local --import tsx scripts/compare.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "next": "16.5.3",
+    "node-html-parser": "^9.0.23",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource/yomogi": "^6.0.0",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "playwright": "^1.63.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja" data-form-id="day-service-record" data-form-version="1.0">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>通所介護 利用記録</title>
+<style>
+  @page { size: A4 portrait; margin: 0; }
+  * { box-sizing: border-box; }
+  html { background: #d9dcd8; }
+  body { margin: 0; color: #111; font-family: "Yu Gothic", "Hiragino Sans", "Noto Sans JP", "IPAGothic", sans-serif; }
+  .sheet { width: 210mm; height: 296mm; margin: 8mm auto; padding: 16mm 15mm 12mm; background: #fff; overflow: hidden; display: flex; flex-direction: column; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 0.8mm solid #111; padding-bottom: 3mm; }
+  h1 { margin: 0; font-size: 21pt; letter-spacing: 0.08em; }
+  .facility { margin: 0; font-size: 10pt; }
+  .guide { margin: 4mm 0 5mm; font-size: 9.5pt; line-height: 1.6; }
+  table { width: 100%; flex: 1; border-collapse: collapse; table-layout: fixed; }
+  col.group { width: 30mm; }
+  col.item { width: 28mm; }
+  col.answer { width: 34mm; }
+  th, td { border: 0.3mm solid #111; padding: 0 4mm; vertical-align: middle; font-size: 13pt; }
+  table { border: 0.6mm solid #111; }
+  th { background: #ececec; font-weight: 700; text-align: center; padding: 0 2mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  tr { height: 18mm; }
+  tr.listed { height: 34mm; }
+  th small, td small { display: block; font-size: 8.5pt; font-weight: 400; line-height: 1.5; }
+  .options { margin: 0; padding: 0; list-style: none; font-size: 11pt; line-height: 1.75; }
+  td.answer { padding: 2mm; text-align: center; vertical-align: top; }
+  td.answer .entry { display: block; min-height: 20mm; }
+  tr.notes { height: auto; }
+  tr.notes td { vertical-align: top; padding: 4mm; }
+  .entry { display: inline-block; min-width: 26mm; min-height: 11mm; vertical-align: middle; }
+  .entry.wide { min-width: 88mm; }
+  .entry.short { min-width: 17mm; }
+  .entry.block { display: block; min-height: 36mm; }
+  .option { display: inline-block; margin-right: 18mm; }
+  .box { display: inline-block; width: 6mm; height: 6mm; border: 0.4mm solid #111; margin-right: 2.5mm; vertical-align: -1mm; }
+  footer { display: flex; justify-content: space-between; margin-top: 4mm; font-size: 9pt; }
+  @media print { html { background: #fff; } .sheet { margin: 0; } }
+</style>
+</head>
+<body>
+<main class="sheet">
+  <header>
+    <h1>通所介護 利用記録</h1>
+    <p class="facility">デイサービス みほん苑</p>
+  </header>
+  <p class="guide">黒のボールペンで枠の中に記入してください。食事は食べた量を 0〜10 割で記入します（食べていないときは「0」）。測っていない欄は空けておいてください。</p>
+  <table>
+    <colgroup><col class="group"><col class="item"><col><col class="answer"></colgroup>
+    <tbody>
+      <tr>
+        <th scope="row" colspan="2">利用日</th>
+        <td colspan="2" data-field-id="usage_date" aria-label="利用日">西暦 <span class="entry" data-part="year"></span>年 <span class="entry short" data-part="month"></span>月 <span class="entry short" data-part="day"></span>日</td>
+      </tr>
+      <tr>
+        <th scope="row" colspan="2">利用者名</th>
+        <td colspan="2" data-field-id="user_name" aria-label="利用者名"><span class="entry wide"></span> 様</td>
+      </tr>
+      <tr>
+        <th scope="row" colspan="2">体温</th>
+        <td colspan="2" data-field-id="body_temperature" aria-label="体温"><span class="entry"></span> ℃</td>
+      </tr>
+      <tr>
+        <th scope="rowgroup" rowspan="2">血圧</th>
+        <th scope="row">上</th>
+        <td colspan="2" data-field-id="blood_pressure_systolic" aria-label="血圧（上）"><span class="entry"></span> mmHg</td>
+      </tr>
+      <tr>
+        <th scope="row">下</th>
+        <td colspan="2" data-field-id="blood_pressure_diastolic" aria-label="血圧（下）"><span class="entry"></span> mmHg</td>
+      </tr>
+      <tr>
+        <th scope="row" colspan="2">入浴</th>
+        <td colspan="2" data-field-id="bathing" aria-label="入浴">
+          <span class="option" data-option-id="done"><span class="box"></span>実施</span>
+          <span class="option" data-option-id="not_done"><span class="box"></span>未実施</span>
+        </td>
+      </tr>
+      <tr>
+        <th scope="rowgroup" rowspan="2">食事</th>
+        <th scope="row">主食</th>
+        <td colspan="2" data-field-id="meal_staple" aria-label="食事（主食）"><span class="entry"></span> 割</td>
+      </tr>
+      <tr>
+        <th scope="row">副食</th>
+        <td colspan="2" data-field-id="meal_side" aria-label="食事（副食）"><span class="entry"></span> 割</td>
+      </tr>
+      <tr class="listed">
+        <th scope="row" colspan="2">本日の様子<small>a〜d から1つ選び、<br>記号を右の記入欄に書く</small></th>
+        <td>
+          <ol class="options" data-options-for="condition">
+            <li data-option-id="as_usual">a. いつもどおり過ごせた</li>
+            <li data-option-id="tired">b. 疲れやすく、休憩が多かった</li>
+            <li data-option-id="low_energy">c. 食欲や活気がいつもより少なかった</li>
+            <li data-option-id="nurse_informed">d. 体調の変化があり、看護職員に連絡した</li>
+          </ol>
+        </td>
+        <td class="answer" data-field-id="condition" aria-label="本日の様子"><small>記入欄</small><span class="entry"></span></td>
+      </tr>
+      <tr class="notes">
+        <th scope="row" colspan="2">特記事項</th>
+        <td colspan="2" data-field-id="notes" aria-label="特記事項"><span class="entry block"></span></td>
+      </tr>
+    </tbody>
+  </table>
+  <footer>
+    <span>帳票ID: day-service-record　版: 1.0</span>
+    <span>A4縦・1ページ</span>
+  </footer>
+</main>
+</body>
+</html>
