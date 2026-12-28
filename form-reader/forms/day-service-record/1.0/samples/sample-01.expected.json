@@ -1,0 +1,17 @@
+{
+  "formId": "day-service-record",
+  "version": "1.0",
+  "note": "sample-01.jpg に実際に書いた内容（架空）。null は空欄。血圧（下）は 78 と書き、1の位をにじませてある。",
+  "values": {
+    "usage_date": "2026-12-01",
+    "user_name": "見本 花子",
+    "body_temperature": null,
+    "blood_pressure_systolic": 128,
+    "blood_pressure_diastolic": 78,
+    "bathing": "not_done",
+    "meal_staple": 8,
+    "meal_side": 0,
+    "condition": "low_energy",
+    "notes": "昼食の副食には手をつけず。水分は取れている。"
+  }
+}

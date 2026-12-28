@@ -1,0 +1,35 @@
+{
+  "formId": "day-service-record",
+  "version": "1.0",
+  "title": "通所介護 利用記録",
+  "fields": [
+    { "id": "usage_date", "label": "利用日", "type": "date" },
+    { "id": "user_name", "label": "利用者名", "type": "text" },
+    { "id": "body_temperature", "label": "体温", "type": "number", "unit": "℃", "decimals": 1, "min": 30, "max": 45 },
+    { "id": "blood_pressure_systolic", "label": "血圧（上）", "type": "number", "unit": "mmHg", "decimals": 0, "min": 40, "max": 300 },
+    { "id": "blood_pressure_diastolic", "label": "血圧（下）", "type": "number", "unit": "mmHg", "decimals": 0, "min": 20, "max": 200 },
+    {
+      "id": "bathing",
+      "label": "入浴",
+      "type": "choice",
+      "options": [
+        { "id": "done", "label": "実施" },
+        { "id": "not_done", "label": "未実施" }
+      ]
+    },
+    { "id": "meal_staple", "label": "食事（主食）", "type": "number", "unit": "割", "decimals": 0, "min": 0, "max": 10 },
+    { "id": "meal_side", "label": "食事（副食）", "type": "number", "unit": "割", "decimals": 0, "min": 0, "max": 10 },
+    {
+      "id": "condition",
+      "label": "本日の様子",
+      "type": "choice",
+      "options": [
+        { "id": "as_usual", "code": "a", "label": "いつもどおり過ごせた" },
+        { "id": "tired", "code": "b", "label": "疲れやすく、休憩が多かった" },
+        { "id": "low_energy", "code": "c", "label": "食欲や活気がいつもより少なかった" },
+        { "id": "nurse_informed", "code": "d", "label": "体調の変化があり、看護職員に連絡した" }
+      ]
+    },
+    { "id": "notes", "label": "特記事項", "type": "text", "multiline": true }
+  ]
+}
