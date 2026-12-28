@@ -260,6 +260,14 @@ async function anthropicFlow(browser: Browser, url: string, requests: unknown[],
   assert.match(await page.getByTestId("reader-notice").innerText(), /実モデルで動作中.*test-model/);
   await click(page, "記入済みサンプルで試す");
 
+  // 中止すると、エラーを出さずに写真の確認へ戻る
+  setReply({ delayMs: 8000 });
+  await click(page, "この写真を読み取る");
+  await click(page, "読み取りを中止する");
+  await heading(page, "写真を確認してください");
+  assert.equal(await page.locator("main [role=alert]").count(), 0);
+  const cancelled = requests.length;
+
   setReply({ status: 500 });
   await click(page, "この写真を読み取る");
   await page.getByText("AIの接続先で障害が起きています").waitFor();
@@ -271,7 +279,7 @@ async function anthropicFlow(browser: Browser, url: string, requests: unknown[],
   setReply({ text: await loadMockResponse(DEFAULT_FORM.formId, DEFAULT_FORM.version) });
   await click(page, "もう一度読み取る");
   await heading(page, "読み取り結果の確認");
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length - cancelled, 3);
   await assertNoSidewaysScroll(page);
   await screenshot(page, "8-desktop");
   await page.close();

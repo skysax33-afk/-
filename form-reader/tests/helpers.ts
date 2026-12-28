@@ -19,6 +19,7 @@ export interface FakeReply {
   status?: number;
   text?: string;
   stopReason?: string;
+  delayMs?: number;
 }
 
 /** Anthropic の Messages API の代わりに応答するサーバー。受け取ったリクエストを記録する。 */
@@ -33,7 +34,8 @@ export async function startFakeAnthropic(reply: (requestNumber: number) => FakeR
       headers: request.headers,
       body: JSON.parse(Buffer.concat(chunks).toString("utf8")),
     });
-    const { status = 200, text, stopReason = "end_turn" } = reply(requests.length);
+    const { status = 200, text, stopReason = "end_turn", delayMs = 0 } = reply(requests.length);
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
     const body =
       status === 200
         ? {
