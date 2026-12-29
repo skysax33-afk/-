@@ -59,7 +59,7 @@ export async function startFakeAnthropic(reply: (body: any) => FakeReply) {
             content: text === undefined ? [] : [{ type: "text", text }],
             stop_reason: stopReason,
             stop_sequence: null,
-            usage: { input_tokens: 1, output_tokens: 1 },
+            usage: { input_tokens: 1000, cache_creation_input_tokens: 200, cache_read_input_tokens: 30, output_tokens: 400 },
           }
         : { type: "error", error: { type: "test_error", message: "テスト用のエラー" } };
     response.writeHead(status, { "content-type": "application/json", "x-should-retry": "false" });

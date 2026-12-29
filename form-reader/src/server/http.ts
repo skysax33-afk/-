@@ -1,6 +1,7 @@
 // APIの受付と応答の共通処理。
 import { ReadError, type ReadErrorCode } from "../reader/errors";
 import { MAX_PHOTO_BYTES, PHOTO_TOO_LARGE_MESSAGE } from "../reader/photo-format";
+import type { ReaderInfo } from "../reader/types";
 
 /** 失敗したときに画面へ返す内容 */
 export interface Failure {
@@ -13,6 +14,7 @@ const STATUS: Record<ReadErrorCode, number> = {
   PHOTO_UNSUPPORTED: 415,
   PHOTO_UNREADABLE: 422,
   REQUEST_INVALID: 400,
+  THIS_COMPUTER_ONLY: 403,
   TEMPLATE_NOT_FOUND: 404,
   TEMPLATE_INVALID: 500,
   FORM_INVALID: 422,
@@ -37,6 +39,20 @@ export async function respond(name: string, handle: () => Promise<unknown>): Pro
   } catch (error) {
     return failureResponse(name, error);
   }
+}
+
+/**
+ * Claude Code での読み取りは、アプリを起動した人のアカウントの使用量を使う。
+ * 同じネットワークのほかの端末から使われないように、アプリを起動したPCのブラウザからだけ受け付ける。
+ */
+export function assertAccountOwner(request: Request, mode: ReaderInfo["mode"]) {
+  if (mode !== "claude-code") return;
+  const { hostname } = new URL(`http://${request.headers.get("host")}`);
+  if (["localhost", "127.0.0.1", "[::1]"].includes(hostname)) return;
+  throw new ReadError(
+    "THIS_COMPUTER_ONLY",
+    "Claude Code での読み取りは、アプリを起動したPCのブラウザ（http://localhost:3000 など）からだけ使えます。スマホの写真は、PCに移してから「画像を選ぶ」で開いてください。",
+  );
 }
 
 /** multipart/form-data を受け取る。上限を超える写真は、本文をメモリに読み込む前に断る */

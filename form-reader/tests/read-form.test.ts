@@ -32,6 +32,7 @@ test("写真（画像）と未記入HTML（テキスト）と項目定義を、�
   for (const field of template.definition.fields) assert.ok(fields.text.includes(`"id": "${field.id}"`));
   assert.equal(request.body.output_config.format.type, "json_schema");
   assert.deepEqual(result.reader, { mode: "anthropic", modelId: "test-model", templateHtml: true });
+  assert.deepEqual(result.usage, { inputTokens: 1230, outputTokens: 400 });
 });
 
 test("HTMLなしにすると、HTMLのブロックだけが消え、ほかの入力は変わらない", async () => {
@@ -82,4 +83,5 @@ test("設定: 既定はモック。実モデルは足りない設定名を伝え
   const mock = await createModel(template.definition, {});
   const result = await readForm({ photo, template, model: mock });
   assert.deepEqual(result.reader, { mode: "mock", modelId: null, templateHtml: true });
+  assert.equal(result.usage, null);
 });

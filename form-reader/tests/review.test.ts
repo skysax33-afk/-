@@ -13,6 +13,7 @@ const result = {
   reader: { mode: "mock" as const, modelId: null, templateHtml: true },
   fields,
   warnings,
+  usage: null,
 };
 const now = new Date("2026-12-01T09:00:00Z");
 

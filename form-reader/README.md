@@ -52,7 +52,7 @@ http://localhost:3000 を開きます。設定なしなら**モック**で動き
 | 2つ以上に合う | 条件に含まれる関係（「利用記録」と「通所介護 利用記録」）なら詳しいほうを採る。それ以外は人が選ぶ |
 | どれにも合わない | 合った条件・見つからない条件を見て、人が選ぶ |
 
-見分けが違っていたら、確認画面の「違う帳票として読み直す」で選び直せます。条件がまったく同じ帳票は、登録するときに止めます。写真1枚につきAPIを2回（見分けと読み取り）呼びます。モックは写真を見ないので、帳票が2つ以上あるときは人が選びます。
+見分けが違っていたら、確認画面の「違う帳票として読み直す」で選び直せます。条件がまったく同じ帳票は、登録するときに止めます。写真1枚につきAIを2回（見分けと読み取り）呼びます。モックは写真を見ないので、帳票が2つ以上あるときは人が選びます。
 
 ## モックと実モデルの切り替え
 
@@ -60,16 +60,37 @@ http://localhost:3000 を開きます。設定なしなら**モック**で動き
 
 | 変数 | 内容 |
 |---|---|
-| `READER_MODE` | `mock`（既定）: 写真を見ずに固定結果を返す ／ `anthropic`: 実モデルで読み取る |
-| `ANTHROPIC_API_KEY` | APIキー。サーバーの中だけで使い、画面には渡しません |
+| `READER_MODE` | `mock`（既定）: 写真を見ずに固定結果を返す ／ `claude-code`: ログイン中の Claude アカウントの使用量で、実モデルに読み取らせる（動作確認用） ／ `anthropic`: Anthropic API で、実モデルに読み取らせる |
 | `READER_MODEL_ID` | モデルID。例: `claude-opus-5-6`（画像入力・JSONスキーマ出力・effort 指定に対応したモデル） |
+| `READER_CLAUDE_PATH` | `claude-code` で `claude` コマンドが見つからないときだけ、実行ファイルの場所を設定 |
+| `ANTHROPIC_API_KEY` | `anthropic` で使うAPIキー。サーバーの中だけで使い、画面には渡しません |
 | `ANTHROPIC_BASE_URL` | 接続先を変えるときだけ設定（省略時は `https://api.anthropic.com`） |
 | `READER_FORMS_DIR` | 登録した帳票の保存先（省略時は `forms`） |
 | `READER_TEMPLATE_HTML` | `off` で見本（未記入HTMLと見本画像）を渡さない（比較用の開発時設定。通常は `on`） |
 
 いまの動作は画面上部の帯に出ます。設定不足やAPIのエラーは画面に理由が出て、そのまま再試行できます。
 
-**実際の利用者の記録を送る前に**: 実モデルでは写真が Anthropic に送られます。`claude-opus-5-6` は、Anthropic 側で入出力が30日間保持されることが利用条件です。事業所の個人情報の取り扱いと合うかを先に確認してください。このアプリ自身は写真と読み取り値を保存せず、ログにも出しません（ログに残るのはエラーの種類だけです）。ログイン機能はないので、起動中は同じネットワークの誰でも、読み取りと帳票の登録・削除ができます。
+**実際の利用者の記録を送る前に**: 実モデルでは写真が Anthropic に送られます。`claude-opus-5-6` は、Anthropic 側で入出力が30日間保持されることが利用条件です。事業所の個人情報の取り扱いと合うかを先に確認してください。このアプリ自身は写真と読み取り値を保存せず、ログにも出しません（ログに残るのはエラーの種類だけです）。ログイン機能はないので、起動中は同じネットワークの誰でも、読み取りと帳票の登録・削除ができます（`claude-code` の読み取りだけは、起動したPCに限ります）。
+
+### アカウントの使用量で試す（`claude-code`）
+
+APIキーなしで実モデルを試せます。アプリが写真を、PCに入っている [Claude Code](https://code.claude.com/docs/en/setup) に渡して読み取らせます。Claude Code を使えるプラン（Pro・Max など）が必要です。
+
+1. Claude Code を入れる（Windows の PowerShell）: `irm https://claude.ai/install.ps1 | iex`
+2. 新しいターミナルで `claude` を開き、ブラウザの案内に沿って Claude のアカウントでログインする
+3. `.env.local` に `READER_MODE=claude-code` と `READER_MODEL_ID=claude-opus-5-6` を書き、`npm run dev` を起動し直す
+4. **起動したPCのブラウザで** http://localhost:3000 を開く
+
+- **自分の動作確認だけに使ってください。** ほかの人に使ってもらうときは `anthropic` にします（[利用条件](https://code.claude.com/docs/en/legal-and-compliance)で、アプリの利用者の分を個人のプランで処理することは認められていません）。そのため、スマホなどほかの端末からの読み取りは断ります。スマホで撮った写真は、PCに移して「画像を選ぶ」で開きます
+- **実際の利用者の記録は送らないでください。** 個人向けプランでは、[プライバシー設定](https://claude.ai/settings/data-privacy-controls)で許可していると、送った内容がモデルの学習に使われ、最長5年保管されます
+- `ANTHROPIC_API_KEY` を設定したままでも、API料金はかかりません（Claude Code に渡しません）。Claude Code が API の契約でログインされているときは、理由を出して止まります
+- 写真と読み取り値は、Claude Code の会話の履歴に残しません。ファイル操作やコマンドの実行もさせません
+
+### トークン使用量を見る
+
+実モデルで読み取ると、画面上部に「トークン使用量」が出ます。押すと、見分け・読み取りごとの入力と出力、画面を開いてからの合計が見られます。`claude-code` では、アカウントの使用枠（5時間・1週間）を何%使ったかも出ます。
+
+目安は、写真1枚（見分け＋読み取り）で約2万トークンです。失敗した読み取りの分は含みません。正確な消費量は、`claude-code` なら Claude Code の `/usage`、`anthropic` なら [Claude Console](https://platform.claude.com/) で確かめてください。
 
 ## スマホで確認する
 
@@ -147,7 +168,7 @@ HTMLの記入欄には `data-field-id` と `aria-label`（表示名）を付け�
 
 ## 見本（HTML）の効果を比べる
 
-同じ写真・モデル・項目定義で、未記入HTMLの有無だけを変えて比べます。登録画面で作った帳票では、HTMLと見本画像の両方の有無を比べます。`READER_MODE=anthropic` の設定が必要です。
+同じ写真・モデル・項目定義で、未記入HTMLの有無だけを変えて比べます。登録画面で作った帳票では、HTMLと見本画像の両方の有無を比べます。`READER_MODE` を `claude-code` か `anthropic` にしておきます。トークン数も並ぶので、見本を渡す分の増え方も分かります。
 
 ```bash
 npm run compare                                                  # 記入済みサンプルで比較
@@ -165,7 +186,7 @@ npm run compare -- 写真.jpg --expected 正解.json --repeat 3      # 自分で
 | 空欄の誤認 | 空欄に値を入れた、または記入（0 を含む）を空欄とした |
 | 要確認 | 担当者の確認に回した。読めるはずの欄なら手間が増えたことになる |
 
-AIの結果は毎回少し揺れるので、写真は数枚、回数は3回以上で比べてください。1枚・1回につきAPIを2回呼びます。画面で比べるときは `READER_TEMPLATE_HTML=off` で起動し直します。
+AIの結果は毎回少し揺れるので、写真は数枚、回数は3回以上で比べてください。1枚・1回につきAIを2回呼びます。画面で比べるときは `READER_TEMPLATE_HTML=off` で起動し直します。
 
 **撮影ガイドの効果**は別に比べます。同じ記入済みの帳票を、撮影画面の「ガイド枠」を入れた状態と外した状態で撮って保存し、`npm run compare -- ガイドあり.jpg ガイドなし.jpg --expected 正解.json` の「HTMLあり」の列どうしを見比べます。
 
@@ -187,7 +208,7 @@ AIの結果は毎回少し揺れるので、写真は数枚、回数は3回以�
 
 **渡すもの**
 
-- `src/reader/` — 読み取り処理の本体。画面にも Next.js にも依存しない（使うパッケージは `@anthropic-ai/sdk`・`sharp`・`zod`・`node-html-parser`）
+- `src/reader/` — 読み取り処理の本体。画面にも Next.js にも依存しない（使うパッケージは `@anthropic-ai/sdk`・`sharp`・`zod`・`node-html-parser`）。`models/claude-code.ts` は動作確認用なので、渡さなくても動く
 - `forms/<帳票ID>/<版>/` — 登録した帳票。読み取りに使うのは `definition.json`・`form.html`・`guide.jpg`（登録画面で作った帳票だけ）の3つ
 
 帳票の登録画面はこのアプリに残し、できたフォルダーをPAiBOへ渡す使い方ができます。登録画面も組み込むなら、`src/registration/`（囲んだ範囲からテンプレートを作る処理）と `src/components/register/` も渡します。
@@ -211,12 +232,12 @@ const result = await readForm({
 ```ts
 import { identifyForm } from "./reader/identify";
 
-const { match, candidates } = await identifyForm({ photo, forms: definitions, model });
+const { match, candidates, usage } = await identifyForm({ photo, forms: definitions, model });
 // match: { formId, version } または null（1つに絞れない）
 // candidates: 合った条件（found）と見つからない条件（missing）が付いた帳票の一覧。よく合う順
 ```
 
-別のAI基盤を使うなら、`src/reader/models/model.ts` の `FormReadingModel`（`read(input)` がJSON文字列を返す）を実装して `model` に渡します。失敗は `ReadError`（`code` と日本語の `message`）で届きます。
+別のAI基盤を使うなら、`src/reader/models/model.ts` の `FormReadingModel`（`read(input)` が、JSON文字列 `text` と使用量 `usage` を返す）を実装して `model` に渡します。失敗は `ReadError`（`code` と日本語の `message`）で届きます。
 
 TypeScript を使わない場合は、`npm run -s prompt` でAIに渡す文面とスキーマの全文を出力できます（帳票の指定は `-- <帳票ID> <版>`、見分けの文面は `-- --identify`）。その場合も、④の検証や、見分けの照らし合わせと同じ判定を受け取り側に用意してください。
 
@@ -232,7 +253,8 @@ TypeScript を使わない場合は、`npm run -s prompt` でAIに渡す文面�
     { "id": "body_temperature", "status": "blank", "rawText": null, "value": null, "reason": null },
     { "id": "blood_pressure_diastolic", "status": "needs_review", "rawText": "7", "value": null, "reason": "1の位がにじんでいて読み取れません" }
   ],
-  "warnings": []
+  "warnings": [],
+  "usage": { "inputTokens": 11163, "outputTokens": 504 }
 }
 ```
 

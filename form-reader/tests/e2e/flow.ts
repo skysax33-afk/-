@@ -24,7 +24,7 @@ async function startApp(env: Record<string, string>): Promise<string> {
     });
   });
   // .env.local の実際の設定やキーを使わないよう、関係する変数はすべてここで上書きする
-  const clean = { READER_MODE: "mock", READER_MODEL_ID: "", ANTHROPIC_API_KEY: "", ANTHROPIC_BASE_URL: "", READER_TEMPLATE_HTML: "on", READER_FORMS_DIR: "" };
+  const clean = { READER_MODE: "mock", READER_MODEL_ID: "", ANTHROPIC_API_KEY: "", ANTHROPIC_BASE_URL: "", READER_TEMPLATE_HTML: "on", READER_FORMS_DIR: "", READER_CLAUDE_PATH: "" };
   const app = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
     env: { ...process.env, ...clean, ...env },
     stdio: ["ignore", "ignore", "inherit"],
@@ -272,6 +272,33 @@ async function anthropicFlow(browser: Browser, url: string, requests: unknown[],
   await page.close();
 }
 
+/** Claude Code での読み取りと、使用量の表示（claude コマンドは偽物） */
+async function claudeCodeFlow(browser: Browser, url: string) {
+  const page = await browser.newPage(PHONE);
+  await page.goto(url);
+  assert.match(await page.getByTestId("reader-notice").innerText(), /ログイン中のアカウントの使用量を使います/);
+  const usage = page.getByTestId("usage");
+  assert.equal(await usage.count(), 0, "使う前は出さない");
+  await click(page, "記入済みサンプルで試す");
+  await click(page, "この写真を読み取る");
+  await heading(page, "読み取り結果の確認");
+  assert.match(await usage.locator("summary").innerText(), /この写真 13,460\s+合計 13,460/);
+  await usage.locator("summary").click();
+  assert.match(await usage.innerText(), /この写真の見分け\s+1\s+3,230\s+500[\s\S]*この写真の読み取り\s+1\s+9,230\s+500/);
+  assert.match(await usage.innerText(), /5時間の枠 6%（.*に回復）、1週間の枠 42%/);
+  await assertNoSidewaysScroll(page);
+  await screenshot(page, "13-usage");
+
+  // 次の写真では、その写真の分は数え直し、合計は続ける
+  await click(page, "別の写真を読み取る");
+  assert.match(await usage.locator("summary").innerText(), /^トークン使用量\s+合計 13,460$/);
+  await click(page, "記入済みサンプルで試す");
+  await click(page, "この写真を読み取る");
+  await heading(page, "読み取り結果の確認");
+  assert.match(await usage.locator("summary").innerText(), /この写真 13,460\s+合計 26,920/);
+  await page.close();
+}
+
 async function missingKeyFlow(browser: Browser, url: string) {
   const page = await browser.newPage(PHONE);
   await page.goto(url);
@@ -307,12 +334,13 @@ let registerReply: (body: unknown) => FakeReply = () => ({});
 const browser = await chromium.launch();
 try {
   const anthropic = { READER_MODE: "anthropic", READER_MODEL_ID: "test-model" };
-  const [mockUrl, modelUrl, noKeyUrl, registerUrl, phoneUrl] = await Promise.all([
+  const [mockUrl, modelUrl, noKeyUrl, registerUrl, phoneUrl, claudeCodeUrl] = await Promise.all([
     startApp({}),
     startApp({ ...anthropic, ANTHROPIC_API_KEY: "test-key", ANTHROPIC_BASE_URL: api.url }),
     startApp(anthropic),
     startApp({ ...anthropic, ANTHROPIC_API_KEY: "test-key", ANTHROPIC_BASE_URL: registerApi.url, READER_FORMS_DIR: path.join(formsDir, "a") }),
     startApp({ READER_FORMS_DIR: path.join(formsDir, "b") }),
+    startApp({ READER_MODE: "claude-code", READER_MODEL_ID: "test-model", READER_CLAUDE_PATH: path.resolve("tests/fake-claude.mjs") }),
   ]);
   const flows: Record<string, Promise<void>> = {
     "確認・修正・JSON出力": reviewFlow(browser, mockUrl),
@@ -326,6 +354,7 @@ try {
     印刷用の帳票: printFlow(browser, mockUrl),
     "PDFから登録・見分け・修正・削除": registerFlow(browser, registerUrl, registerApi.requests, (next) => (registerReply = next)),
     "スマホで写真から登録": registerOnPhoneFlow(browser, phoneUrl),
+    "Claude Code と使用量の表示": claudeCodeFlow(browser, claudeCodeUrl),
   };
   const results = await Promise.allSettled(Object.values(flows));
   Object.keys(flows).forEach((name, index) => {

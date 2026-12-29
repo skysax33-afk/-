@@ -5,6 +5,7 @@ import { normalizeCode } from "./field-value";
 import type { FormReadingModel } from "./models/model";
 import { type PreparedPhoto, preparePhoto } from "./photo";
 import type { ModelInput } from "./prompt";
+import type { AiUsage } from "./types";
 import { parseRecords } from "./validate";
 
 export type IdentifiableForm = Pick<FormDefinition, "formId" | "version" | "title" | "marks">;
@@ -21,6 +22,8 @@ export interface IdentifyResult {
   match: FormRef | null;
   /** 登録済みのすべての帳票。条件がよく合うものから順に並ぶ */
   candidates: FormCandidate[];
+  /** 見分けの使用量。AIを呼ばなかったときは null */
+  usage: AiUsage | null;
 }
 
 export async function identifyForm(options: {
@@ -31,20 +34,21 @@ export async function identifyForm(options: {
   signal?: AbortSignal;
 }): Promise<IdentifyResult> {
   const conditions = collectConditions(options.forms);
-  if (conditions.length === 0) return matchForms(options.forms, () => false);
+  if (conditions.length === 0) return { ...matchForms(options.forms, () => false), usage: null };
   const photo = await preparePhoto(options.photo);
-  const outputText = await options.model.read(buildIdentifyInput(photo, conditions), { signal: options.signal });
+  const { text: outputText, usage } = await options.model.read(buildIdentifyInput(photo, conditions), { signal: options.signal });
   const seen = new Map(parseRecords(outputText, "conditions").map((record) => [record.id, record.seen_text]));
-  return matchForms(options.forms, (mark) => {
+  const isFound = (mark: string) => {
     const condition = conditions.find((candidate) => normalizeCode(candidate.text) === normalizeCode(mark))!;
     const text = seen.get(condition.id);
     // 「ある」という返事ではなく、写真から書き写した文字と照らし合わせて確かめる
     return typeof text === "string" && contains(text, mark);
-  });
+  };
+  return { ...matchForms(options.forms, isFound), usage };
 }
 
 /** 条件がすべて見つかった帳票に絞る。isFound は、条件の文字が写真に印刷されているかを答える関数 */
-export function matchForms(forms: IdentifiableForm[], isFound: (mark: string) => boolean): IdentifyResult {
+export function matchForms(forms: IdentifiableForm[], isFound: (mark: string) => boolean): Omit<IdentifyResult, "usage"> {
   const candidates = forms.map(({ formId, version, title, marks }) => ({
     formId,
     version,

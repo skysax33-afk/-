@@ -24,13 +24,14 @@ export async function readForm(options: ReadFormOptions): Promise<ReadResult> {
   const photo = await preparePhoto(options.photo);
   const guide = template.guideImage && (await preparePhoto(template.guideImage));
   const input = buildModelInput({ template, photo, guide, includeTemplateHtml });
-  const outputText = await model.read(input, { signal });
-  const { fields, warnings } = validateModelOutput(template.definition, outputText);
+  const { text, usage } = await model.read(input, { signal });
+  const { fields, warnings } = validateModelOutput(template.definition, text);
   return {
     formId: template.definition.formId,
     version: template.definition.version,
     reader: { mode: model.mode, modelId: model.modelId, templateHtml: includeTemplateHtml },
     fields,
     warnings,
+    usage,
   };
 }

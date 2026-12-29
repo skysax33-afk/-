@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReadResponse } from "@/app/api/read/route";
 import type { FormRef } from "@/reader/definition";
 import type { IdentifyResult } from "@/reader/identify";
+import type { AiUsage } from "@/reader/types";
 import type { ReaderStatus } from "@/server/config";
 import type { RegisteredForm } from "@/server/form-store";
 import type { Failure } from "@/server/http";
@@ -13,6 +14,7 @@ import { FormList } from "./form-list";
 import { downloadBlob, fileTimestamp, findPhotoProblem, rotatePhoto } from "./photo-file";
 import { ReviewScreen } from "./review-screen";
 import { ScreenHeading } from "./screen-heading";
+import { UsageBar, type UsageEntry } from "./usage-bar";
 
 interface Photo {
   blob: Blob;
@@ -37,6 +39,7 @@ export function FormReaderApp({ forms, brokenForms, reader }: { forms: Registere
   const [problem, setProblem] = useState<Problem | null>(null);
   const [identified, setIdentified] = useState<IdentifyResult | null>(null);
   const [work, setWork] = useState<Work | null>(null);
+  const [usageLog, setUsageLog] = useState<UsageEntry[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const sampleForm = forms.find((form) => form.hasSample)?.definition;
 
@@ -84,6 +87,10 @@ export function FormReaderApp({ forms, brokenForms, reader }: { forms: Registere
       return data;
     };
 
+    const record = (step: UsageEntry["step"], usage: AiUsage | null) => {
+      if (usage) setUsageLog((log) => [...log, { photoUrl: photo.url, step, usage }]);
+    };
+
     const titleOf = (found: IdentifyResult | null, ref: FormRef) =>
       found?.candidates.find((candidate) => candidate.formId === ref.formId)?.title ?? ref.formId;
 
@@ -94,6 +101,7 @@ export function FormReaderApp({ forms, brokenForms, reader }: { forms: Registere
       if (!target) {
         const found = await post<IdentifyResult>("/api/identify", {});
         if (!found) return;
+        record("見分け", found.usage);
         setIdentified(found);
         if (!found.match) return setScreen("choose");
         target = found.match;
@@ -101,6 +109,7 @@ export function FormReaderApp({ forms, brokenForms, reader }: { forms: Registere
       }
       const data = await post<ReadResponse>("/api/read", { formId: target.formId, version: target.version });
       if (!data) return;
+      record("読み取り", data.result.usage);
       setResult(data);
       setScreen("review");
     } catch {
@@ -126,6 +135,7 @@ export function FormReaderApp({ forms, brokenForms, reader }: { forms: Registere
         <h1>帳票の読み取り</h1>
       </header>
       <ReaderNotice reader={reader} />
+      <UsageBar entries={usageLog} photoUrl={photo?.url ?? null} />
 
       <input
         ref={fileInputRef}
@@ -230,7 +240,10 @@ function ReaderNotice({ reader }: { reader: ReaderStatus }) {
       {reader.mode === "mock" ? (
         <><strong>モックで動作中</strong>　写真の内容は読まず、サンプル用の固定結果を表示します。</>
       ) : (
-        <><strong>実モデルで動作中</strong>　{reader.modelId}</>
+        <>
+          <strong>実モデルで動作中</strong>　{reader.modelId}
+          {reader.mode === "claude-code" && "　このPCの Claude Code を通して、ログイン中のアカウントの使用量を使います。"}
+        </>
       )}
       {!reader.templateHtml && <strong>　比較用の設定: 見本を渡していません</strong>}
     </p>

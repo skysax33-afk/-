@@ -3,7 +3,7 @@ import { readForm } from "@/reader/read-form";
 import type { ReadResult } from "@/reader/types";
 import { createModel, describeReader } from "@/server/config";
 import { loadFormTemplate } from "@/server/form-store";
-import { getPhoto, getText, parseForm, respond } from "@/server/http";
+import { assertAccountOwner, getPhoto, getText, parseForm, respond } from "@/server/http";
 
 export interface ReadResponse {
   result: ReadResult;
@@ -14,6 +14,8 @@ export interface ReadResponse {
 /** multipart/form-data: photo（JPEG/PNG）, formId, version → ReadResponse または Failure */
 export function POST(request: Request): Promise<Response> {
   return respond("read", async (): Promise<ReadResponse> => {
+    const reader = describeReader();
+    assertAccountOwner(request, reader.mode);
     const form = await parseForm(request);
     const photo = await getPhoto(form);
     const template = await loadFormTemplate(getText(form, "formId"), getText(form, "version"));
@@ -21,7 +23,7 @@ export function POST(request: Request): Promise<Response> {
       photo,
       template,
       model: await createModel(template.definition),
-      includeTemplateHtml: describeReader().templateHtml,
+      includeTemplateHtml: reader.templateHtml,
       signal: request.signal,
     });
     return { result, definition: template.definition };

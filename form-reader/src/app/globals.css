@@ -50,8 +50,16 @@ a { color: var(--accent); }
 
 .reader-notice { padding: 8px 16px; font-size: 0.8125rem; line-height: 1.5; border-bottom: 1px solid var(--rule); }
 .reader-notice.mock { background: #dfe7f3; }
-.reader-notice.anthropic { background: #dfeee6; }
+.reader-notice.anthropic, .reader-notice.claude-code { background: #dfeee6; }
 .reader-notice.error { background: var(--error-bg); color: var(--error); font-weight: 700; }
+
+.usage-bar { padding: 0 16px; font-size: 0.8125rem; background: #fff; border-bottom: 1px solid var(--rule); }
+.usage-bar summary { padding: 8px 0; cursor: pointer; }
+.usage-bar table { border-collapse: collapse; }
+.usage-bar th { font-weight: 400; text-align: left; }
+.usage-bar :is(th, td) { padding: 4px 16px 4px 0; }
+.usage-bar :is(td, thead th) { text-align: right; font-variant-numeric: tabular-nums; }
+.usage-bar p { margin: 8px 0; font-size: inherit; }
 
 main { max-width: 520px; margin: 0 auto; padding: 24px 16px 48px; }
 main.wide { max-width: 1240px; }

@@ -36,6 +36,7 @@ test("比較スクリプト: HTMLあり・なしを1回ずつ送り、項目ご�
     assert.match(stdout, /\| 食事（副食） \| 0 \| 正解 \| 正解 \|/);
     assert.match(stdout, /\| 血圧（下） \| 78 \| 要確認（7） \| 要確認（7） \|/);
     assert.match(stdout, /\| \*\*正解の件数\*\* \|  \| 9 \| 9 \|/);
+    assert.match(stdout, /\| 入力トークン \|  \| 1,230 \| 1,230 \|/);
   } finally {
     api.close();
   }

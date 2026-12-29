@@ -16,10 +16,28 @@ export interface FieldReading {
 }
 
 export interface ReaderInfo {
-  mode: "mock" | "anthropic";
+  mode: "mock" | "anthropic" | "claude-code";
   modelId: string | null;
   /** 見本（未記入HTMLと、あれば見本画像）をAIに渡したか。比較用の設定で false にできる */
   templateHtml: boolean;
+}
+
+/** AIの呼び出しで使った量 */
+export interface AiUsage {
+  /** 写真・見本・説明文など、AIに渡した分 */
+  inputTokens: number;
+  /** AIが書いた分（考えるのに使った分を含む） */
+  outputTokens: number;
+  /** ログイン中のアカウントの、プランの使用枠。Claude Code で動かし、枠の情報が返ってきたときだけ入る */
+  plan?: PlanWindow[];
+}
+
+export interface PlanWindow {
+  name: "five_hour" | "seven_day";
+  /** 使った割合。1 で上限 */
+  used: number;
+  /** 使った分が戻る時刻（ISO 8601） */
+  resetsAt: string;
 }
 
 export interface ReadResult {
@@ -30,4 +48,6 @@ export interface ReadResult {
   fields: FieldReading[];
   /** 項目には表れない返却の問題（定義にない項目IDなど） */
   warnings: string[];
+  /** この読み取りの使用量。AIを呼ばないモックでは null */
+  usage: AiUsage | null;
 }
