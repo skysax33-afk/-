@@ -49,8 +49,11 @@ function parseNumber(field: Extract<FieldDefinition, { type: "number" }>, text: 
   if (Number(value.toFixed(field.decimals)) !== value) {
     return fail(field.decimals === 0 ? "整数で入力してください" : `小数は${field.decimals}桁までです`);
   }
-  if (value < field.min || value > field.max) {
-    return fail(`${field.min}〜${field.max}${field.unit ?? ""}の範囲で入力してください`);
+  const { min = -Infinity, max = Infinity, unit: unitLabel = "" } = field;
+  if (value < min || value > max) {
+    if (max === Infinity) return fail(`${min}${unitLabel}以上で入力してください`);
+    if (min === -Infinity) return fail(`${max}${unitLabel}以下で入力してください`);
+    return fail(`${min}〜${max}${unitLabel}の範囲で入力してください`);
   }
   return success(value);
 }

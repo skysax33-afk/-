@@ -22,19 +22,32 @@ export interface FakeReply {
   delayMs?: number;
 }
 
+/**
+ * 帳票を見分けるリクエストなら、写真に printed の文字が印刷されていたとして答える。それ以外のリクエストなら null。
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function answerIdentify(body: any, printed: string[]): FakeReply | null {
+  const text: string = body.messages[0].content.at(-1).text;
+  const conditions = text.match(/<conditions>([\s\S]*)<\/conditions>/);
+  if (!conditions) return null;
+  const answers = (JSON.parse(conditions[1]) as { id: string; text: string }[]).map((condition) => ({
+    id: condition.id,
+    seen_text: printed.includes(condition.text) ? condition.text : "",
+  }));
+  return { text: JSON.stringify({ conditions: answers }) };
+}
+
 /** Anthropic の Messages API の代わりに応答するサーバー。受け取ったリクエストを記録する。 */
-export async function startFakeAnthropic(reply: (requestNumber: number) => FakeReply) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function startFakeAnthropic(reply: (body: any) => FakeReply) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const requests: { path: string; headers: IncomingMessage["headers"]; body: any }[] = [];
   const server = createServer(async (request, response) => {
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk);
-    requests.push({
-      path: request.url ?? "",
-      headers: request.headers,
-      body: JSON.parse(Buffer.concat(chunks).toString("utf8")),
-    });
-    const { status = 200, text, stopReason = "end_turn", delayMs = 0 } = reply(requests.length);
+    const received = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    requests.push({ path: request.url ?? "", headers: request.headers, body: received });
+    const { status = 200, text, stopReason = "end_turn", delayMs = 0 } = reply(received);
     await new Promise((resolve) => setTimeout(resolve, delayMs));
     const body =
       status === 200
@@ -46,7 +59,7 @@ export async function startFakeAnthropic(reply: (requestNumber: number) => FakeR
             content: text === undefined ? [] : [{ type: "text", text }],
             stop_reason: stopReason,
             stop_sequence: null,
-            usage: { input_tokens: 1, output_tokens: 1 },
+            usage: { input_tokens: 1000, cache_creation_input_tokens: 200, cache_read_input_tokens: 30, output_tokens: 400 },
           }
         : { type: "error", error: { type: "test_error", message: "テスト用のエラー" } };
     response.writeHead(status, { "content-type": "application/json", "x-should-retry": "false" });

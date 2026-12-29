@@ -11,8 +11,8 @@ import {
   initialConfirmations,
   unconfirmedFields,
 } from "@/review/review";
-import { ScreenHeading } from "./form-reader-app";
 import { downloadBlob, fileTimestamp } from "./photo-file";
+import { ScreenHeading } from "./screen-heading";
 
 const toDraft = (value: FieldValue | null | undefined) => (value == null ? "" : String(value));
 
@@ -20,6 +20,8 @@ export function ReviewScreen(props: {
   definition: FormDefinition;
   result: ReadResult;
   photoUrl: string;
+  /** 帳票の見分けが違っていたときに、選び直す。ほかに帳票がなければ null */
+  onChangeForm: (() => void) | null;
   onRestart: () => void;
 }) {
   const { definition, result } = props;
@@ -63,9 +65,10 @@ export function ReviewScreen(props: {
     setRecord(buildConfirmedRecord(definition, result, confirmations, new Date()));
   };
 
-  const restart = () => {
+  /** 確認した内容が消える操作の前に確かめる */
+  const leave = (question: string, go: () => void) => {
     const edited = Object.values(confirmations).some((confirmation) => confirmation?.by === "person");
-    if (!edited || record || window.confirm("確認した内容は消えます。別の写真に切り替えますか。")) props.onRestart();
+    if (!edited || record || window.confirm(`確認した内容は消えます。${question}`)) go();
   };
 
   return (
@@ -73,6 +76,12 @@ export function ReviewScreen(props: {
       <PhotoPane url={props.photoUrl} />
       <div className="review-body">
         <ScreenHeading>読み取り結果の確認</ScreenHeading>
+        <p className="form-name">
+          <span>帳票: <strong>{definition.title}</strong>　版 {definition.version}</span>
+          {props.onChangeForm && (
+            <button type="button" className="link" onClick={() => leave("別の帳票として読み直しますか。", props.onChangeForm!)}>違う帳票として読み直す</button>
+          )}
+        </p>
         <p>
           写真と見比べて、違うところを直してください。
           {pending.length > 0 ? <strong className="count">確認が必要: {pending.length}件</strong> : "すべての項目を確定できます。"}
@@ -111,7 +120,7 @@ export function ReviewScreen(props: {
             </div>
           )}
           <button type="button" className="button primary large" onClick={finalize}>確定する</button>
-          <button type="button" className="button" onClick={restart}>別の写真を読み取る</button>
+          <button type="button" className="button" onClick={() => leave("別の写真に切り替えますか。", props.onRestart)}>別の写真を読み取る</button>
         </div>
         {record && <RecordPanel record={record} />}
       </div>

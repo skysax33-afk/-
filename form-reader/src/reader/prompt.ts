@@ -33,12 +33,20 @@ status（項目ごとに1つ）
 export function buildModelInput(options: {
   template: FormTemplate;
   photo: PreparedPhoto;
-  /** false にすると未記入HTMLだけを外す。ほかの入力は変わらない（HTMLの効果を比べるため） */
+  /** template.guideImage を整えたもの */
+  guide?: PreparedPhoto;
+  /** false にすると見本（未記入HTMLと見本画像）だけを外す。ほかの入力は変わらない（見本の効果を比べるため） */
   includeTemplateHtml: boolean;
 }): ModelInput {
   const { definition, html } = options.template;
   const parts: ModelInputPart[] = [{ type: "image", photo: options.photo }];
-  if (options.includeTemplateHtml) parts.push({ type: "text", text: templateHtmlText(html) });
+  if (options.includeTemplateHtml && options.guide) {
+    parts.push({ type: "text", text: guideText(definition) });
+    parts.push({ type: "image", photo: options.guide });
+    parts.push({ type: "text", text: regionHtmlText(html) });
+  } else if (options.includeTemplateHtml) {
+    parts.push({ type: "text", text: templateHtmlText(html) });
+  }
   parts.push({ type: "text", text: definitionText(definition) });
   return { system: SYSTEM_PROMPT, parts, outputSchema: buildOutputSchema(definition) };
 }
@@ -51,6 +59,27 @@ ${html.trim()}
 </blank_form_html>
 
 書き写す前に、写真の見出し・表の行と列の並びをこのHTMLと照らし合わせ、写真のどの欄がどの項目IDに当たるかを確かめてください。HTMLにあるラベル・単位・選択肢は構造を知る手掛かりで、記入内容ではありません。`;
+}
+
+/** 見本を囲って登録した帳票: 番号付きの枠を描いた見本画像の説明 */
+function guideText(definition: FormDefinition): string {
+  const numbers = definition.fields.map((field, index) => `${index + 1}: ${field.id}（${field.label}）`);
+  return `上の画像が、書き写す対象の写真です。
+次の画像は、同じ帳票の未記入の見本です。記入欄を番号付きの枠で囲んであります。番号と項目IDの対応は次のとおりです。点線の枠は、同じ番号の項目の選択肢の一覧です。
+
+${numbers.join("\n")}
+
+枠と番号は見本にだけあり、写真には写っていません。見本は、写真のどこがどの項目の記入欄かを知るためのものです。見本の画像にある文字は記入内容ではないので、書き写さないでください。`;
+}
+
+function regionHtmlText(html: string): string {
+  return `次は、見本の上で囲んだ範囲をHTMLに書き出したものです。left・top・width・height は、用紙全体に対する割合です。囲んだ範囲だけを書き出しているので、印刷されている文字のすべては入っていません。
+
+<blank_form_html>
+${html.trim()}
+</blank_form_html>
+
+書き写す前に、写真に写った用紙の傾きや余白を考えて、写真のどの欄がどの項目IDに当たるかを、見本と照らし合わせて確かめてください。`;
 }
 
 function definitionText(definition: FormDefinition): string {

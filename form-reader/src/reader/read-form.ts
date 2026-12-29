@@ -13,7 +13,7 @@ export interface ReadFormOptions {
   /** 帳票ID・版に対応するテンプレート。取得は呼び出し元の役目 */
   template: FormTemplate;
   model: FormReadingModel;
-  /** false で未記入HTMLを渡さずに読み取る（HTMLの効果を比べるとき用）。省略時は true */
+  /** false で見本（未記入HTMLと見本画像）を渡さずに読み取る（見本の効果を比べるとき用）。省略時は true */
   includeTemplateHtml?: boolean;
   signal?: AbortSignal;
 }
@@ -22,13 +22,16 @@ export async function readForm(options: ReadFormOptions): Promise<ReadResult> {
   const { template, model, includeTemplateHtml = true, signal } = options;
   assertTemplateConsistent(template);
   const photo = await preparePhoto(options.photo);
-  const outputText = await model.read(buildModelInput({ template, photo, includeTemplateHtml }), { signal });
-  const { fields, warnings } = validateModelOutput(template.definition, outputText);
+  const guide = template.guideImage && (await preparePhoto(template.guideImage));
+  const input = buildModelInput({ template, photo, guide, includeTemplateHtml });
+  const { text, usage } = await model.read(input, { signal });
+  const { fields, warnings } = validateModelOutput(template.definition, text);
   return {
     formId: template.definition.formId,
     version: template.definition.version,
     reader: { mode: model.mode, modelId: model.modelId, templateHtml: includeTemplateHtml },
     fields,
     warnings,
+    usage,
   };
 }
