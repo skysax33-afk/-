@@ -16,7 +16,8 @@ export interface FieldReading {
 }
 
 export interface ReaderInfo {
-  mode: "mock" | "anthropic" | "claude-code";
+  /** claude-ai は、claude.ai のページ（web/）で、開いている人の Claude に読み取らせるとき */
+  mode: "mock" | "anthropic" | "claude-code" | "claude-ai";
   modelId: string | null;
   /** 見本（未記入HTMLと、あれば見本画像）をAIに渡したか。比較用の設定で false にできる */
   templateHtml: boolean;

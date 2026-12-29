@@ -15,5 +15,5 @@ export default async function Page({ searchParams }: PageProps<"/register">) {
     if (error instanceof ReadError && error.code === "TEMPLATE_NOT_FOUND") notFound();
     throw error;
   });
-  return <RegisterScreen base={{ formId, ...saved }} />;
+  return <RegisterScreen base={{ formId, ...saved, imageUrl: `/forms/${formId}/${saved.version}/blank` }} />;
 }

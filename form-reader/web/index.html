@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<!-- ソースは form-reader/web/ と form-reader/src/。直すときはそちらを変えて npm run web:build で作り直す -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>帳票の読み取り</title>
+<meta name="claude:search" content="紙の帳票を撮影した写真から、手書きの記入内容を項目ごとに読み取るページ。未記入のPDFや写真の上で記入欄を囲んで帳票を登録し、印刷された題名や様式番号の一致でどの帳票かを見分ける。読み取った値は写真と見比べて直し、JSONで受け取る。帳票OCR、フォームリーダー、手書き入力の書き起こし。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="main.css">
+</head>
+<body>
+<div id="app"><header class="app-header"><h1>帳票の読み取り</h1></header></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

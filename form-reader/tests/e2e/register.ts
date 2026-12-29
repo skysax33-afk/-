@@ -8,7 +8,7 @@ import { assertNoSidewaysScroll, badge, click, DESKTOP, heading, PHONE, pick, ro
 /** 用紙の上の範囲（mm）。左・上・右・下 */
 type Area = [number, number, number, number];
 
-const textbox = (page: Page, name: string) => page.getByRole("textbox", { name });
+export const textbox = (page: Page, name: string) => page.getByRole("textbox", { name });
 const select = (page: Page, name: string, option: string) => page.getByRole("combobox", { name }).selectOption(option);
 
 /** 見本の上の位置（mm）を、画面の座標にする */
@@ -17,7 +17,7 @@ async function pointOnStage(page: Page, x: number, y: number): Promise<[number, 
   return [box.x + (box.width * x) / 210, box.y + (box.height * y) / 297];
 }
 
-async function drag(page: Page, [left, top, right, bottom]: Area) {
+export async function drag(page: Page, [left, top, right, bottom]: Area) {
   await page.mouse.move(...(await pointOnStage(page, left, top)));
   await page.mouse.down();
   await page.mouse.move(...(await pointOnStage(page, (left + right) / 2, (top + bottom) / 2)));
@@ -25,13 +25,13 @@ async function drag(page: Page, [left, top, right, bottom]: Area) {
   await page.mouse.up();
 }
 
-async function drawField(page: Page, area: Area, label: string, type?: string) {
+export async function drawField(page: Page, area: Area, label: string, type?: string) {
   await drag(page, area);
   await textbox(page, "項目の名前").fill(label);
   if (type) await select(page, "書かれる内容", type);
 }
 
-async function openForm(browser: Browser) {
+export async function openForm(browser: Browser) {
   const page = await browser.newPage({ viewport: { width: 794, height: 1123 } });
   await page.setContent(await readFile("tests/e2e/visit-form.html", "utf8"));
   const pdf = await page.pdf({ preferCSSPageSize: true });

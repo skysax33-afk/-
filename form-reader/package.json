@@ -15,6 +15,8 @@
     "lint": "eslint",
     "test": "node --import tsx --test \"tests/*.test.ts\"",
     "test:e2e": "node --import tsx tests/e2e/flow.ts",
+    "test:web": "node --import tsx tests/e2e/web.ts",
+    "web:build": "node --import tsx web/build.ts",
     "make-sample": "node scripts/make-sample.mjs",
     "prompt": "node --import tsx scripts/print-prompt.ts",
     "compare": "node --env-file-if-exists=.env.local --import tsx scripts/compare.ts"
@@ -34,6 +36,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "playwright": "^1.63.0",

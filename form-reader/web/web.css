@@ -1,0 +1,4 @@
+dialog.confirm { max-width: min(28rem, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--ink); border-radius: 8px; color: inherit; }
+dialog.confirm::backdrop { background: rgb(16 20 18 / 0.5); }
+dialog.confirm .button-row { margin-top: 16px; }
+dialog.confirm .button { flex: 1; }

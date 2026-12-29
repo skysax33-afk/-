@@ -3,6 +3,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { PHOTO_UNSUPPORTED_MESSAGE } from "@/reader/photo-format";
 import type { PageText } from "@/registration/page-text";
 import { canvasToJpeg, findPhotoProblem } from "../photo-file";
+import { pdfAssets, pdfWorkerUrl } from "./pdfjs-files";
 
 /** 画像の長辺（px）。読み取りに使う写真の上限と同じ */
 const IMAGE_EDGE = 2576;
@@ -33,16 +34,12 @@ export async function openSampleFile(file: Blob): Promise<SampleFile> {
 async function openPdf(file: Blob): Promise<SampleFile> {
   if (file.size > MAX_PDF_BYTES) throw new SampleFileError("PDFの容量が大きすぎます（上限 50MB）。必要なページだけのPDFにしてください。");
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/legacy/build/pdf.worker.min.mjs", import.meta.url).href;
-  const assets = (folder: string) => new URL(`/pdfjs/${folder}/`, window.location.href).href;
+  pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl();
   let document: PDFDocumentProxy;
   try {
     document = await pdfjs.getDocument({
       data: new Uint8Array(await file.arrayBuffer()),
-      cMapUrl: assets("cmaps"),
-      iccUrl: assets("iccs"),
-      standardFontDataUrl: assets("standard_fonts"),
-      wasmUrl: assets("wasm"),
+      ...pdfAssets(),
     }).promise;
   } catch (error) {
     if (error instanceof Error && error.name === "PasswordException") {

@@ -92,6 +92,34 @@ APIキーなしで実モデルを試せます。アプリが写真を、PCに入
 
 目安は、写真1枚（見分け＋読み取り）で約2万トークンです。失敗した読み取りの分は含みません。正確な消費量は、`claude-code` なら Claude Code の `/usage`、`anthropic` なら [Claude Console](https://platform.claude.com/) で確かめてください。
 
+## claude.ai のページとして試す（`web/`）
+
+PCの準備もAPIキーもなしで試すための版です。画面と読み取りの処理は同じものを使い、サーバーの役目だけをページの中のもの（`web/`）に差し替えます。写真は、ページを開いている人の Claude が読み取り、使用量もその人のアカウントの分になります。
+
+```bash
+npm run web:build    # web/dist/ に、ページとして置くファイル一式を作る
+npm run test:web     # ブラウザでの通し確認（AIの返事は偽物）
+```
+
+`web/dist/` の中身をアーティファクトとして置き、次の機能を宣言します。
+
+```json
+{ "sample": { "images": true }, "db": { "rules": [{ "path": "forms", "read": "view", "write": "admin" }] }, "assets": {}, "downloads": true }
+```
+
+| | PCで動かす版 | claude.ai のページ |
+|---|---|---|
+| 写真を読むAI | モック・API・Claude Code | ページを開いた人の Claude |
+| 登録した帳票 | `forms/` フォルダー | ページの保存場所。**共有した相手にも見える**。登録・修正・削除は持ち主と編集者だけ |
+| 写真と読み取り値 | 保存しない | 保存しない |
+| トークン使用量 | 画面に出る（`claude-code`） | 出ない（ページには知らされない）。claude.ai の「設定」の「使用量」で見る |
+| 撮影 | ガイド枠つきの撮影画面 | スマホの標準カメラ。PCでは画像を選ぶ |
+| 未記入の帳票 | 開いて印刷 | 画像として保存して印刷 |
+
+- 画像は1枚ずつ約120万画素に縮められ、1回に4枚までです。細かい記入が読めるように、写真全体に加えて、横長の帯に切り分けたものも渡します
+- 登録した帳票は最新の版だけを残します
+- 試用のための版です。実在の人の記録は使わないでください
+
 ## スマホで確認する
 
 ブラウザのカメラは **HTTPS か localhost** でしか使えません。PCとスマホを同じWi-Fiにつなぎ、次のどれかで開きます。
@@ -291,6 +319,7 @@ npm run lint
 npm test             # 読み取り処理・検証・比較スクリプト（外部には送信しない）
 npm run build
 npm run test:e2e     # ブラウザでの通し確認（build の後に。初回だけ npx playwright install chromium）
+npm run test:web     # claude.ai のページ版の通し確認（web:build の後に）
 ```
 
 `form.html` や正解データを変えたら、`npm run make-sample` で記入済みサンプルの写真を作り直します。

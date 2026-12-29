@@ -11,7 +11,8 @@ import {
   initialConfirmations,
   unconfirmedFields,
 } from "@/review/review";
-import { downloadBlob, fileTimestamp } from "./photo-file";
+import { fileTimestamp } from "./photo-file";
+import { askConfirm, saveFile } from "./platform";
 import { ScreenHeading } from "./screen-heading";
 
 const toDraft = (value: FieldValue | null | undefined) => (value == null ? "" : String(value));
@@ -66,9 +67,9 @@ export function ReviewScreen(props: {
   };
 
   /** 確認した内容が消える操作の前に確かめる */
-  const leave = (question: string, go: () => void) => {
+  const leave = async (question: string, go: () => void) => {
     const edited = Object.values(confirmations).some((confirmation) => confirmation?.by === "person");
-    if (!edited || record || window.confirm(`確認した内容は消えます。${question}`)) go();
+    if (!edited || record || (await askConfirm(`確認した内容は消えます。${question}`))) go();
   };
 
   return (
@@ -268,7 +269,7 @@ function FieldEditor(props: { field: FieldDefinition; draft: string; error?: str
 
 function RecordPanel({ record }: { record: ConfirmedRecord }) {
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const [copied, setCopied] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const json = JSON.stringify(record, null, 2);
 
   useEffect(() => {
@@ -279,31 +280,25 @@ function RecordPanel({ record }: { record: ConfirmedRecord }) {
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(json);
-      setCopied("コピーしました");
+      setMessage("コピーしました");
     } catch {
-      setCopied("コピーできませんでした。JSONを保存するか、下の文字を選択してください");
+      setMessage("コピーできませんでした。JSONを保存するか、下の文字を選択してください");
     }
   };
+
+  const save = () =>
+    saveFile(new Blob([json], { type: "application/json" }), `${record.formId}_${record.version}_${fileTimestamp(new Date(record.confirmedAt))}.json`).catch(() =>
+      setMessage("保存できませんでした。「コピー」を使ってください"),
+    );
 
   return (
     <section className="record">
       <h3 ref={headingRef} tabIndex={-1}>確定しました</h3>
       <p>帳票ID・版と確認後の値です。null は空欄を表します。</p>
       <div className="button-row">
-        <button
-          type="button"
-          className="button primary"
-          onClick={() =>
-            downloadBlob(
-              new Blob([json], { type: "application/json" }),
-              `${record.formId}_${record.version}_${fileTimestamp(new Date(record.confirmedAt))}.json`,
-            )
-          }
-        >
-          JSONを保存
-        </button>
+        <button type="button" className="button primary" onClick={save}>JSONを保存</button>
         <button type="button" className="button" onClick={copy}>コピー</button>
-        <span role="status">{copied}</span>
+        <span role="status">{message}</span>
       </div>
       <pre data-testid="record-json">{json}</pre>
     </section>

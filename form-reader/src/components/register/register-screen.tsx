@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { FormRef } from "@/reader/definition";
 import {
@@ -19,6 +20,7 @@ import { type PageText, textInRect } from "@/registration/page-text";
 import type { Rect } from "@/registration/rect";
 import type { Failure } from "@/server/http";
 import { fileTimestamp, rotatePhoto } from "../photo-file";
+import { askConfirm, request } from "../platform";
 import { ScreenHeading } from "../screen-heading";
 import { RegionItem } from "./region-panel";
 import { RegionStage, type StageBox } from "./region-stage";
@@ -36,9 +38,13 @@ interface Sample {
 /** これから囲むもの。options のときは、指定した項目の選択肢の一覧 */
 type Tool = { kind: "mark" } | { kind: "field" } | { kind: "options"; key: string };
 
-export function RegisterScreen({ base }: { base: (FormRef & { layout: FormLayout }) | null }) {
+/** 直す元の帳票。imageUrl は、登録済みの見本の場所 */
+export type RegisteredBase = FormRef & { layout: FormLayout; imageUrl: string };
+
+export function RegisterScreen({ base }: { base: RegisteredBase | null }) {
+  const router = useRouter();
   const [sample, setSample] = useState<Sample | null>(() =>
-    base && { url: `/forms/${base.formId}/${base.version}/blank`, blob: null, texts: [], file: null, pageNumber: 1 },
+    base && { url: base.imageUrl, blob: null, texts: [], file: null, pageNumber: 1 },
   );
   const [draft, setDraft] = useState<FormDraft>(() => (base ? layoutToDraft(base.layout) : { title: "", regions: [] }));
   const [formId, setFormId] = useState(base?.formId ?? "");
@@ -139,7 +145,7 @@ export function RegisterScreen({ base }: { base: (FormRef & { layout: FormLayout
       body.set("baseVersion", base?.version ?? "");
       body.set("layout", JSON.stringify(result.layout));
       if (sample!.blob) body.set("photo", sample!.blob, "photo");
-      const response = await fetch("/api/forms", { method: "PUT", body });
+      const response = await request("/api/forms", { method: "PUT", body });
       const data = (await response.json()) as FormRef | Failure;
       if ("error" in data) setError(data.error);
       else setSaved(data);
@@ -165,8 +171,10 @@ export function RegisterScreen({ base }: { base: (FormRef & { layout: FormLayout
         <h1>{base ? "帳票の登録を直す" : "帳票の登録"}</h1>
         <Link
           href="/"
-          onNavigate={(event) => {
-            if (changed && !saved && !window.confirm("登録していない内容は消えます。最初の画面に戻りますか。")) event.preventDefault();
+          onNavigate={async (event) => {
+            if (!changed || saved) return;
+            event.preventDefault();
+            if (await askConfirm("登録していない内容は消えます。最初の画面に戻りますか。")) router.push("/");
           }}
         >
           最初の画面に戻る

@@ -12,11 +12,10 @@ import {
   versionSchema,
 } from "../reader/definition";
 import { ReadError } from "../reader/errors";
-import { areIndistinguishable } from "../reader/identify";
 import { preparePhoto } from "../reader/photo";
-import { findTemplateProblems } from "../reader/template";
-import { buildDefinition, buildHtml } from "../registration/generate";
+import { buildDefinition } from "../registration/generate";
 import { type FormLayout, formLayoutSchema } from "../registration/layout";
+import { assertDistinguishable, assertFormId, buildForm, decideVersion } from "../registration/save-rules";
 import { drawGuide } from "./guide-image";
 
 export const DEFAULT_FORM = { formId: "day-service-record", version: "1.0" };
@@ -143,35 +142,14 @@ export async function saveForm(request: {
   image: Uint8Array | null;
 }): Promise<FormRef> {
   const { formId, baseVersion, layout } = request;
-  // 帳票IDはフォルダー名になるので、登録先の外を指す指定をここで断る
-  if (!formIdSchema.safeParse(formId).success) throw new ReadError("FORM_INVALID", "帳票IDは、英小文字・数字・- で書いてください。");
-  const latest = await latestVersion(formId);
-  if (latest !== baseVersion) {
-    throw new ReadError(
-      "FORM_CONFLICT",
-      baseVersion === null
-        ? `帳票ID「${formId}」はすでに使われています。別の帳票IDにしてください。`
-        : "この帳票は、ほかの画面で更新または削除されました。最初の画面から開き直してください。",
-    );
-  }
+  assertFormId(formId); // 帳票IDはフォルダー名になるので、登録先の外を指す指定をここで断る
+  const ref: FormRef = { formId, version: decideVersion(formId, await latestVersion(formId), baseVersion) };
   if (baseVersion !== null) await loadLayout(formId); // 登録画面で作っていない帳票は上書きさせない
 
-  const ref: FormRef = { formId, version: nextVersion(baseVersion) };
-  const definition = buildDefinition(ref, layout);
-  const { forms } = await listForms();
-  const twin = forms.find((form) => form.definition.formId !== formId && areIndistinguishable(form.definition, definition));
-  if (twin) {
-    throw new ReadError(
-      "FORM_CONFLICT",
-      `見分ける条件が、登録済みの「${twin.definition.title}」と同じため区別できません。様式番号や事業所名など、違いが分かる文字も囲んでください。`,
-    );
-  }
-
+  assertDistinguishable(buildDefinition(ref, layout), (await listForms()).forms.map((form) => form.definition));
   const image = await prepareBlankImage(request);
   const { width, height } = await sharp(image).metadata();
-  const html = buildHtml(ref, layout, { width, height });
-  const problems = findTemplateProblems({ definition, html });
-  if (problems.length > 0) throw new ReadError("FORM_INVALID", "登録の内容に誤りがあります。", problems.join("\n"));
+  const { definition, html } = buildForm(ref, layout, { width, height });
 
   const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
   await writeForm(ref, {
@@ -218,11 +196,6 @@ async function latestVersion(formId: string): Promise<string | null> {
   if (!formIdSchema.safeParse(formId).success) return null;
   const versions = (await listDir(formId)).filter((name) => versionSchema.safeParse(name).success);
   return versions.sort((a, b) => a.localeCompare(b, "en", { numeric: true })).at(-1) ?? null;
-}
-
-/** 1.0 → 1.1 → 1.2 */
-function nextVersion(base: string | null): string {
-  return base === null ? "1.0" : base.replace(/\d+$/, (last) => String(Number(last) + 1));
 }
 
 async function listDir(...segments: string[]): Promise<string[]> {
