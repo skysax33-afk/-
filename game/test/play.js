@@ -244,7 +244,7 @@ window.__t = {
     });
     run_('priest', () => { setup(14); __t.god();
       const pr = spawn('priest', spot(player, 250), 14); pr.cd = 3; pr.summonCd = 8;
-      const ally = spawn('slime', spot(pr, 45), 14); ally.hp = ally.maxHp * 0.3; ally.spd = 0; // 歩いて回復の範囲から出ないようにする
+      const ally = spawn('slime', spot(pr, 45), 14); ally.hp = ally.maxHp * 0.3; ally.spd = pr.spd = 0; // どちらかが歩いて、回復の範囲から出ないようにする
       tick(100); const healed = ally.hp >= ally.maxHp * 0.44;
       tick(180);
       const mins = enemies.filter(e => e.summoner === pr && e.hp > 0);
@@ -444,16 +444,16 @@ window.__t = {
     await c.close();
   }
   {
-    let cloud = null;
+    let cloud = null, cloudRun = null; // 保存先は2つ: 記録（…/save）と、途中の挑戦（…/run）
     const device = async (legacy) => {
       const c = await browser.newContext();
-      await c.exposeFunction('__cloudGet', () => cloud);
-      await c.exposeFunction('__cloudSet', o => { cloud = o; });
+      await c.exposeFunction('__cloudGet', k => (k.endsWith('/run') ? cloudRun : cloud));
+      await c.exposeFunction('__cloudSet', (k, o) => { if (k.endsWith('/run')) cloudRun = o; else cloud = o; });
       await c.addInitScript(old => {
         if (old && !localStorage.getItem('lantern-labyrinth-save-v1')) localStorage.setItem('lantern-labyrinth-save-v1', JSON.stringify(old));
-        window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : { doc: () => ({
-          get: async () => { const v = await window.__cloudGet(); return { exists: !!v, data: () => v, metadata: { fromCache: !!window.__stale } }; },
-          set: async o => { await window.__cloudSet(o); },
+        window.claude = { use: async n => n === 'user' ? { id: async () => 'u1' } : { doc: k => ({
+          get: async () => { const v = await window.__cloudGet(k); return { exists: !!v, data: () => v, metadata: { fromCache: !!window.__stale } }; },
+          set: async o => { await window.__cloudSet(k, o); },
         }) } };
       }, legacy);
       return openGame(c);
@@ -519,14 +519,14 @@ window.__t = {
     for (const k in want) check(`絵: 灯守りの${k}`, got[k] === want[k], got[k]);
     const drawn = await p.evaluate(() => {
       Object.assign(player, { hp: 50, face: 0, swingT: 0, hurtT: 0, poseT: 0, dashT: 0 }); state = 'pause';
-      const arts = new Set(Object.values(ART)), hero = new Set([ART.player, ART.player_front, ART.player_back]); // 灯守りの絵が1枚だけ描かれること。ほかの絵（階段・宝箱など）は迷宮の形で数が変わる
+      const arts = new Set(Object.values(ART)), hero = new Set(['player', 'player_front', 'player_back'].flatMap(k => [ART[k], ART[k + '_body'], ART[k + '_walk']])); // 灯守りの絵が1枚だけ描かれること。ほかの絵（階段・宝箱など）は迷宮の形で数が変わる
       let n = 0, all = 0; const org = ctx.drawImage; ctx.drawImage = function (im, ...a) { if (hero.has(im)) n++; if (arts.has(im)) all++; return org.call(this, im, ...a); };
-      render(performance.now(), 0); const withArt = n; all = 0;
+      render(performance.now(), 0); const withArt = n; n = 0; { const keep = ART.player_body; delete ART.player_body; render(performance.now(), 0); ART.player_body = keep; } const old = n; all = 0; // 武器なしの体が読めなければ、剣を持った前の絵で描く
       const keep = { ...ART }; for (const k in ART) delete ART[k];
       let error = null; try { for (const a of [0, 1.6, 3.1, -1.6]) { player.face = a; render(performance.now(), 0); } } catch (e) { error = String(e); }
-      const without = all; Object.assign(ART, keep); delete ctx.drawImage; return { withArt, without, error };
+      const without = all; Object.assign(ART, keep); delete ctx.drawImage; return { withArt, old, without, error };
     });
-    check('絵: 画面に絵で描き、絵が無いときは図形で描いてエラーなし', drawn.withArt === 1 && drawn.without === 0 && !drawn.error, J(drawn));
+    check('絵: 画面に絵で描き、絵が無いときは図形で描いてエラーなし', drawn.withArt === 1 && drawn.old === 1 && drawn.without === 0 && !drawn.error, J(drawn));
     await c.close();
   }
   // 11. 敵の絵: 実際の動きに合うコマを出し、当たると白く光り、倒れた姿を少し残す
@@ -567,7 +567,8 @@ window.__t = {
       for (let i = 0; i < 60; i++) { const h0 = player.hp; updateFlow(); updateEnemies(1 / 60); const fr = enemyFrame(g); if (run_[run_.length - 1] !== fr) run_.push(fr); if (hitAt === null && player.hp < h0 - 3) hitAt = fr; }
       o.ghoul = `${run_.join('')} 当たり${hitAt}`;
       g = ghoul(170); o.ghoulWalk = seen(g, 0.5);
-      const arcs = q => { const a = [], org = ctx.arc; ctx.arc = function (x, y, r, s, e2) { a.push([r, +((s + e2) / 2).toFixed(2)]); return org.call(this, x, y, r, s, e2); }; try { drawEnemy(q, 0); } finally { delete ctx.arc; } return JSON.stringify(a); };
+      // 向きの印（fx_mark の 0 爪・1 盾）の、半径と向き
+      const marksOf = q => { const a = [], org = stamp; stamp = (k, n, x, y, v = {}) => { if (k === 'fx_mark') a.push([...(n ? [n] : []), Math.round(v.s * SHEETS.fx_mark.r), +v.a.toFixed(2)]); return org(k, n, x, y, v); }; try { drawEnemy(q, 0); } finally { stamp = org; } return a; }, arcs = q => JSON.stringify(marksOf(q));
       g = ghoul(0, 50); g.state = 'wind'; g.ang = -1.57; const a1 = arcs(g); g.state = 'idle'; o.arc = `${a1} ${arcs(g)}`;
       const bars = q => { q.hp = q.maxHp / 2; const y = [], org = ctx.fillRect; ctx.fillRect = function (x, yy, w, h) { if (h === 4) y.push(yy); return org.call(this, x, yy, w, h); }; try { drawEnemy(q, 0); } finally { delete ctx.fillRect; } return +(y[0] - q.y).toFixed(1); };
       o.bar = [bars(put(80)), bars(ghoul(80)), bars(ghoul(80, 0, true))].join(' ');
@@ -611,7 +612,7 @@ window.__t = {
       q = spawnAt('sentinel', 80); q.cd = 0; const ss = []; let stab = null;
       for (let i = 0; i < 70; i++) { const h0 = player.hp; updateFlow(); updateEnemies(1 / 60); const fr = enemyFrame(q); if (ss[ss.length - 1] !== fr) ss.push(fr); if (stab === null && player.hp < h0) stab = fr; }
       o.sent = `${ss.join('').match(/34/)?.[0]} 当たり${stab}`;
-      q = spawnAt('sentinel', 90); q.ang = -1.2; const sh = JSON.parse(arcs(q)); o.shield = `${sh.length} ${sh[0]?.[1]}`;
+      q = spawnAt('sentinel', 90); q.ang = -1.2; const sh = marksOf(q); o.shield = `${sh.length} ${sh[0]?.[0]} ${sh[0]?.[2]}`;
       const slap = side => { q = spawnAt('sentinel', 90); q.ang = side === '前' ? Math.PI : 0; hitEnemy(q, 1); return enemyFrame(q); }; o.guard = `前${slap('前')} 後ろ${slap('後ろ')}`;
       q = spawnAt('sentinel', 300); q.cd = 9; o.sentWalk = seen(q, 0.8);
       // 泡吹き（跳ねて動き、泡を3方向に吐く）
@@ -638,7 +639,7 @@ window.__t = {
       o.statue = `${st.join('')} 当たり${cut}`;
       q = spawnAt('statue', 200); hitEnemy(q, 1); o.statueHit = [enemyFrame(q)]; q.state = 'idle'; q.cd = 9; q.hurtT = 0.2; q.touchCd = 0.8; o.statueHit.push(enemyFrame(q), used(() => drawEnemy(q, 0)));
       q = spawnAt('statue', 380); q.state = 'idle'; q.cd = 9; o.statueWalk = seen(q, 1.2);
-      { q = spawnAt('statue', 0, 90); q.ang = -1.57; const wide = [], org = ctx.arc; q.state = 'wind'; ctx.arc = function (x, y, r2, s2, e2) { wide.push([r2, +s2.toFixed(2), +e2.toFixed(2)]); return org.call(this, x, y, r2, s2, e2); }; try { drawEnemy(q, 0); } finally { delete ctx.arc; } q.state = 'idle'; o.statueArc = `${JSON.stringify(wide)} ${arcs(q)}`; }
+      { q = spawnAt('statue', 0, 90); q.ang = -1.57; q.state = 'wind'; o.statueArc = arcs(q); q.state = 'idle'; o.statueArc += ' ' + arcs(q); }
       q = spawnAt('statue', 80); q.hp = 1; hitEnemy(q, 1); o.statueDown = fx.find(v => v.k === 'corpse')?.n;
       // 影法師（煙になって消え、背後に現れて斬る）
       o.shadeSize = ART.z3_shade ? `${ART.z3_shade.naturalWidth}x${ART.z3_shade.naturalHeight}` : null;
@@ -730,13 +731,13 @@ window.__t = {
     check('敵の絵: 煤の猟犬は倒れると、煤の山になる', r.houndDown === 6, String(r.houndDown));
     check('敵の絵: 影法師は、煙になって薄れて消え、煙から現れて、斬る瞬間に刃を突き出す', r.shadeSize === '448x64' && /^(0 )?消3 現3 4 [012]/.test(r.shade) && /当たり4 薄さtrue$/.test(r.shade), `${r.shadeSize} ${r.shade}`);
     check('敵の絵: 影法師は左右の足を入れ替えて歩く', r.shadeWalk === '012', r.shadeWalk);
-    check('敵の絵: 影法師は、現れてから斬るまでの間だけ、斬る向きを弧で示す', r.shadeArc === '[[25,-1.57]] []', r.shadeArc);
-    check('敵の絵: 影法師は、床に埋もれないように細くふちどり、消える間は外す', r.shadeRim === '他他他絵 他他他絵 絵 絵 1', r.shadeRim);
+    check('敵の絵: 影法師は、現れてから斬るまでの間だけ、斬る向きを弧で示す', r.shadeArc === '[[38,-1.57]] []', r.shadeArc);
+    check('敵の絵: 影法師は、床に埋もれないように細くふちどり、消える間は外す', r.shadeRim === '他他他絵 他他他絵他 絵 絵 1', r.shadeRim);
     check('敵の絵: 影法師は倒れると、霧になって散る', r.shadeDown === 6, String(r.shadeDown));
     check('敵の絵: 騎士像は、離れている間は像のまま動かず、近づくと 起動→構え→攻撃 と変わる', r.statueSize === '672x96' && r.statueStill === '0' && /^12?45/.test(r.statue) && / 当たり5$/.test(r.statue), `${r.statueSize} 像${r.statueStill} ${r.statue}`);
     check('敵の絵: 騎士像は斬られると起き、斬られても体は動じず白く光るだけ', J(r.statueHit) === '[1,2,"白"]', J(r.statueHit));
     check('敵の絵: 騎士像は左右の足を入れ替えて歩く', r.statueWalk === '23', r.statueWalk);
-    check('敵の絵: 騎士像は、構えの間だけ、薙ぎ払う範囲の向きを弧で示す', r.statueArc === '[[36,-2.77,-0.37]] []', r.statueArc);
+    check('敵の絵: 騎士像は、構えの間だけ、薙ぎ払う範囲の向きを弧で示す', r.statueArc === '[[40,-1.98],[40,-1.16]] []', r.statueArc);
     check('敵の絵: 騎士像は倒れると、ばらばらに崩れる', r.statueDown === 6, String(r.statueDown));
     check('敵の絵: 水母灯は、予告の間ずっと光り、痺れさせた瞬間に放電する', r.jellySize === '448x64' && r.jelly === '34漂 予告中3 痺れた時4', `${r.jellySize} ${r.jelly}`);
     check('敵の絵: 水母灯は、傘を 開く→半分→閉じる→半分 と動かして漂う', r.umbrella === '021202', r.umbrella);
@@ -750,7 +751,7 @@ window.__t = {
     check('敵の絵: 泡吹きは、喉をふくらませてから吐き、泡は口の高さから出る', r.toadSize === '448x64' && r.toad === '34 吐いた時4 高さ13', `${r.toadSize} ${r.toad}`);
     check('敵の絵: 泡吹きは、身をかがめてから弧を描いて跳ぶ', r.hop === '0120 10', r.hop);
     check('敵の絵: 鱗の番兵は、銛を引く→突くとコマが変わり、当たるのは突いたコマ', r.sentSize === '448x64' && r.sent === '34 当たり4', `${r.sentSize} ${r.sent}`);
-    check('敵の絵: 鱗の番兵は、盾の向きを弧で示す', r.shield === '1 -1.2', r.shield);
+    check('敵の絵: 鱗の番兵は、盾の向きを弧で示す', r.shield === '1 1 -1.2', r.shield);
     check('敵の絵: 鱗の番兵は、盾で受けると動じず、後ろから斬るとのけぞる', r.guard === '前0 後ろ5', r.guard);
     check('敵の絵: 鱗の番兵は左右の足を入れ替えて歩く', r.sentWalk === '012', r.sentWalk);
     check('敵の絵: 沼蛭は、縮む→飛びつくとコマが変わり、飛びつく向きを弧で示す', r.leechSize === '336x48' && r.leech === '34 噛んだ時4 弧true', `${r.leechSize} ${r.leech}`);
@@ -769,7 +770,7 @@ window.__t = {
     check('敵の絵: 灯喰いは倒れると、ローブが地面に落ちる', r.robe === '-32.4 -17.4', r.robe);
     check('敵の絵: 坑道の亡者は、構え→攻撃の順にコマが変わり、当たるのは攻撃のコマ', r.ghoulSize === '448x64' && /34.* 当たり4$/.test(r.ghoul), `${r.ghoulSize} ${r.ghoul}`);
     check('敵の絵: 坑道の亡者は左右の足を入れ替えて歩く', r.ghoulWalk === '012', r.ghoulWalk);
-    check('敵の絵: 坑道の亡者は、構えの間だけ引っかく向きを弧で示す', r.arc === '[[26,-1.57]] []', r.arc);
+    check('敵の絵: 坑道の亡者は、構えの間だけ引っかく向きを弧で示す', r.arc === '[[38,-1.57]] []', r.arc);
     check('敵の絵: HPの棒は、背の高い絵では頭の上に出る', r.bar === '-27 -37.6 -45', r.bar);
     check('敵の絵: 下にいる敵ほど手前に描く', r.order === '奥→手前', r.order);
     check('敵の絵: 骨蝙蝠の絵を読み込み、上・中・下・中と羽ばたく', r.batSize === '336x48' && r.flap === '0121', `${r.batSize} ${r.flap}`);
@@ -801,7 +802,7 @@ window.__t = {
       const glow = () => { let n = 0; const org = ctx.createRadialGradient; ctx.createRadialGradient = function (...a) { n++; return org.apply(this, a); }; try { drawEnemy(b, 0); } finally { delete ctx.createRadialGradient; } return n; };
       b.flash = 0; o.plain = used(() => drawEnemy(b, 0)); const g1 = glow(); b.flash = 0.05; o.hit = used(() => drawEnemy(b, 0)); b.flash = 0;
       b.state = 'walk'; b.cd = 9; b.hp = b.maxHp * 0.4; tick(1); o.rage = `${b.phase} ${bossFrame(b)}`; tick(70); o.calm = b.roarT <= 0 && bossFrame(b) !== 6; o.glow = `${g1} ${glow()}`;
-      b.hp = 1; fx = []; hitEnemy(b, 1); const v = fx.find(f => f.k === 'corpse'); o.dead = v ? `${v.art} ${v.n} ${v.max}` : 'なし';
+      const fallen = () => { fx = []; b.hp = 1; hitEnemy(b, 1); const v = fx.find(f => f.k === 'corpse'); return v ? `${v.art} ${v.n} ${v.max}` : 'なし'; }; o.dead = fallen(); { const keep = ART.boss1_golem_down; delete ART.boss1_golem_down; b = enter(5); tick(1); o.dead += ' ' + fallen(); ART.boss1_golem_down = keep; }
       const keep = ART.boss1_golem; delete ART.boss1_golem; b = enter(5); try { o.shape = used(() => drawEnemy(b, 0)) === ''; } catch (err) { o.shape = String(err); } ART.boss1_golem = keep;
       // 主2 灯喰いの母 ネルヴァ（浮いたまま弾を撃ち、瞬間移動する）
       o.size2 = ART.boss2_mother ? `${ART.boss2_mother.naturalWidth}x${ART.boss2_mother.naturalHeight}` : null;
@@ -883,7 +884,7 @@ window.__t = {
     check('主の絵: ドルグの絵を読み込み、技ごとに決めたコマを出す', r.size === '1344x192' && r.moves === 'aim:3 rush:4 slam:035 summon:6 walk:012', `${r.size} ${r.moves}`);
     check('主の絵: 半分まで減らすと吠えて、その後は体が光る', r.rage === '2 6' && r.calm && r.glow === '0 1', J([r.rage, r.calm, r.glow]));
     check('主の絵: 当たると半分だけ白く光る', r.plain === '絵' && r.hit === '絵白', `${r.plain} ${r.hit}`);
-    check('主の絵: 倒すと立ち姿のまま消えていき、絵が無いときは図形で描く', r.dead === 'boss1_golem 0 1.4' && r.shape === true, J([r.dead, r.shape]));
+    check('主の絵: 倒すと崩れていく絵になり（その絵が無ければ立ち姿のまま消え）、絵が無いときは図形で描く', r.dead === 'boss1_golem_down 0 7 boss1_golem 0 1.4' && r.shape === true, J([r.dead, r.shape]));
     await c.close();
   }
 
@@ -1103,24 +1104,24 @@ window.__t = {
       o.eqs = [...document.querySelectorAll('#eqs .slot')].map(v => src(v.querySelector('img'))).join(); cells[2].click(); o.detail = src(document.querySelector('#detail img')) + ' ' + document.querySelector('#detail .nm').textContent.endsWith(player.bag[2].name);
       // 絵が読めないときは、これまでの文字と図形
       const keep = ART.icon_sword; delete ART.icon_sword; renderBag(); const sw = document.querySelectorAll('#cells .cell')[1]; o.plain = `${sw.querySelector('.gl')?.textContent} ${!!sw.querySelector('img')} ${document.querySelector('#eqs .gl')?.textContent}`;
-      const used = fn => { const u = []; const org = ctx.drawImage; ctx.drawImage = function (im, ...a) { u.push(src(im)); return org.call(this, im, ...a); }; try { fn(); } finally { delete ctx.drawImage; } return u.join(); };
+      const used = fn => { const u = []; const org = ctx.drawImage; ctx.drawImage = function (im, ...a) { u.push(im.src ? src(im) : '光'); return org.call(this, im, ...a); }; try { fn(); } finally { delete ctx.drawImage; } return u.join(); };
       drops = [{ x: player.x, y: player.y, t: 1, item: player.bag[1] }, { x: player.x, y: player.y, t: 1, item: player.bag[2] }]; o.drop = used(() => drawDrops(0)); ART.icon_sword = keep; o.drop += ' ' + used(() => drawDrops(0)); drops = []; closeBag();
       // 薬・宝箱・階段・灯台の欠片
       o.things = ['item_potion', 'item_chest', 'obj_stairs'].map(k => ART[k] ? `${ART[k].naturalWidth}x${ART[k].naturalHeight}` : 'なし').join(); const purse = document.querySelector('.purse img'); o.purse = `${src(purse)} ${purse?.naturalWidth}`;
-      const frames = fn => { const u = []; const org = ctx.drawImage; ctx.drawImage = function (im, ...a) { u.push(`${src(im)}:${a.length > 4 ? a[0] / 48 : ''}`); return org.call(this, im, ...a); }; try { fn(); } finally { delete ctx.drawImage; } return u.join(); };
+      const frames = fn => { const u = []; const org = ctx.drawImage; ctx.drawImage = function (im, ...a) { u.push(`${src(im)}:${a.length > 4 ? a[0] / im.height : ''}`); return org.call(this, im, ...a); }; try { fn(); } finally { delete ctx.drawImage; } return u.join(); };
       const glows = fn => { let n = 0; const org = ctx.createRadialGradient; ctx.createRadialGradient = function (...a) { n++; return org.apply(this, a); }; try { fn(); } finally { delete ctx.createRadialGradient; } return n; };
       map.stairs = { x: player.x, y: player.y + 90 }; const box = { x: player.x + 90, y: player.y, open: false }; map.chests = [box]; drops = [{ x: player.x, y: player.y, t: 1, potion: true }];
       const all = () => frames(() => { drawStairs(0); drawChests(); drawDrops(0); }); o.drawn = all(); const g1 = glows(drawChests); openChest(box); drops = [{ x: player.x, y: player.y, t: 1, potion: true }]; o.opened = `${all()} ${g1}${glows(drawChests)}`;
-      const hold = {}; for (const k of ['item_potion', 'item_chest', 'obj_stairs']) { hold[k] = ART[k]; delete ART[k]; } o.noArt = all(); Object.assign(ART, hold); drops = [];
+      const hold = {}; for (const k of ['obj_stairs2', 'item_potion', 'item_chest', 'obj_stairs']) { hold[k] = ART[k]; delete ART[k]; if (k === 'obj_stairs2') o.oldStairs = all(); } o.noArt = all(); Object.assign(ART, hold); drops = [];
       return o;
     });
     check('置物: 薬・宝箱・階段・灯台の欠片の絵を読み込む', r.things === '32x32,96x48,48x48' && r.purse === 'item_shard.png 32', J([r.things, r.purse]));
-    check('置物: 階段・宝箱・薬を絵で描き、箱は開けると中身が見えて、光が消える', r.drawn === 'obj_stairs.png:,item_chest.png:0,item_potion.png:' && r.opened === 'obj_stairs.png:,item_chest.png:1,item_potion.png: 10', J([r.drawn, r.opened]));
-    check('置物: 絵が読めないときは、図形で描く', r.noArt === '', r.noArt);
+    check('置物: 階段・宝箱・薬を絵で描き、箱は開けると中身が見えて、光が消える', r.drawn === 'obj_stairs2.png:0,item_chest.png:0,item_potion.png:' && r.opened === 'obj_stairs2.png:0,item_chest.png:1,item_potion.png: 10', J([r.drawn, r.opened]));
+    check('置物: 新しい階段の絵が読めないときは前の絵で、どれも読めないときは図形で描く', r.noArt === '' && r.oldStairs.startsWith('obj_stairs.png:,'), J([r.noArt, r.oldStairs]));
     check('アイコン: 装備の絵12個を読み込む', r.size === '12 32x32', r.size);
     check('アイコン: どの装備にも種類の絵があり、最初の装備は片手剣と外套', r.kind === true && r.kinds === 11 && r.start === '片手剣,灯守りの外套', J([r.kind, r.kinds, r.start]));
     check('アイコン: バッグは種類ごとの絵で、珍しさは枠の色で出す', r.cells === true && r.eqs === 'icon_sword.png,icon_cloak.png,' && r.detail === 'icon_axe.png true', J([r.cells, r.eqs, r.detail]));
-    check('アイコン: 絵が読めないときは、文字と図形で出す', r.plain === '剣 false 剣' && r.drop === 'icon_axe.png icon_sword.png,icon_axe.png', J([r.plain, r.drop]));
+    check('アイコン: 絵が読めないときは、文字と図形で出す', r.plain === '剣 false 剣' && r.drop === '光,icon_axe.png icon_sword.png,光,icon_axe.png', J([r.plain, r.drop]));
     await c.close();
     const fit = [];
     for (const [width, height] of [[1280, 720], [844, 390], [390, 844], [700, 900], [360, 640]]) {
@@ -1135,35 +1136,36 @@ window.__t = {
       const FAKE = "window.dummy = (w, h, n) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), s = w / n; for (let i = 0; i < n; i++) { g.fillStyle = 'hsl(' + i * 40 + ',30%,' + (i > 5 ? 35 : 15) + '%)'; g.fillRect(i * s, 0, s, h); g.fillStyle = '#ffffff66'; g.font = '700 ' + Math.floor(Math.min(h, s) * .6) + 'px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i), i * s + s / 2, h / 2); } return c.toDataURL(); };\nwindow.fakeArt = async list => { for (const [k, w, h, n] of list) { delete ART[k]; loadArt(k, dummy(w, h, n)); } while (list.some(([k]) => !ART[k])) await new Promise(r => setTimeout(r, 10)); };";
       const cf = await browser.newContext({ viewport: { width: 1280, height: 720 } }), f = await openGame(cf); await f.addScriptTag({ content: FAKE });
       const r = await f.evaluate(async () => {
-        const o = {}, ups = UPGRADES.map(u => 'icon_up_' + u.key), stats = STAT_CARDS.map(s => 'icon_stat_' + s.key), skills = ['whirl', 'dash', 'bolt', 'attack'].map(s => 'icon_skill_' + s);
-        o.realBg = `${ART.bg_lighthouse?.naturalWidth}x${ART.bg_lighthouse?.naturalHeight} ${$('base').classList.contains('lit')} ${getComputedStyle($('base')).backgroundImage.includes('art/bg_lighthouse.png')}`;
+        const o = {}, ups = UPGRADES.map(u => 'icon_up_' + u.key), stats = STAT_CARDS.map(s => 'icon_stat_' + s.key), skills = [...Object.keys(SKILLS), 'attack'].map(s => 'icon_skill_' + s);
+        const hold3 = () => { Object.assign(player.skills, { whirl: 1, dash: 1, bolt: 1 }); updateHud(true); }; // 3つの枠に、スキルを入れる
+        o.realBg = `${ART.bg_lighthouse?.naturalWidth}x${ART.bg_lighthouse?.naturalHeight} ${$('base').classList.contains('lit')} ${getComputedStyle($('base')).backgroundImage.includes('art/bg_lighthouse.png')} ${$('base').classList.contains('sea') && getComputedStyle($('sky')).display === 'block'}`; { const keep = ART.bg_sky; delete ART.bg_sky; $('base').classList.remove('sea'); skyAt = -1e9; drawSky(1e9); o.realBg += ` ${$('base').classList.contains('sea')} ${getComputedStyle($('sky')).display} ${getComputedStyle($('base')).backgroundImage.includes('art/bg_lighthouse.png')}`; }
         o.real = [1, 2, 3].map(z => ART['tiles_z' + z] ? `${ART['tiles_z' + z].naturalWidth}x${ART['tiles_z' + z].naturalHeight}` : 'なし').join();
-        // 本物の絵: 20個がそろっていて、名前どおりの場所に出る
+        // 本物の絵: 26個がそろっていて、名前どおりの場所に出る
         const all20 = [...ups, ...stats, ...skills], file = v => { const i = v.querySelector('img.ic'); return i ? i.src.split('/').pop().replace('.png', '') : 'なし'; }, shown = q => [...document.querySelectorAll(q)].map(file).join();
-        o.icons = all20.length + ' ' + all20.filter(k => ART[k]?.naturalWidth !== 32 || ART[k]?.naturalHeight !== 32 || !ART[k].src.endsWith(`art/${k}.png`)).join(); o.iconUp = shown('.up') === ups.join(); const four = ['attack', 'whirl', 'dash', 'bolt'].map(s => 'icon_skill_' + s).join(); o.iconSk = shown('.sk') === four && shown('.tb') === four;
+        o.icons = all20.length + ' ' + all20.filter(k => ART[k]?.naturalWidth !== 32 || ART[k]?.naturalHeight !== 32 || !ART[k].src.endsWith(`art/${k}.png`)).join(); o.iconUp = shown('.up') === ups.join(); const four = ['attack', 'whirl', 'dash', 'bolt'].map(s => 'icon_skill_' + s).join(); startRun(); updateHud(true); const empty = [...document.querySelectorAll('.sk,.tb')].every(v => !!v.querySelector('.ic') === (v.dataset.sk === 'atk')); hold3(); o.iconSk = empty && shown('.sk') === four && shown('.tb') === four; state = 'base'; show('base', true);
         const imgs = q => [...document.querySelectorAll(q)].map(v => v.querySelector('img.ic')?.src ?? null), is = (a, names) => a.length === names.length && a.every((v, i) => v !== null && v === ART[names[i]].src);
         for (const k of [...ups, ...stats, ...skills, 'bg_lighthouse', 'tiles_z1', 'tiles_z2', 'tiles_z3']) delete ART[k]; $('base').classList.remove('lit'); renderBase(); document.querySelectorAll('[data-sk] .ic').forEach(v => v.remove());
         o.before = imgs('.up').every(v => v === null) && document.querySelectorAll('.up .nm').length === 8;
         await fakeArt([...ups, ...stats, ...skills].map((k, i) => [k, 32, 32, 1]).concat([['bg_lighthouse', 480, 270, 1]]));
         // 見本は全部同じ絵になるので、絵ごとに印を付けて見分ける
-        for (const k of [...ups, ...stats, ...skills]) ART[k] = { src: ART[k].src + '#' + k }; renderBase(); document.querySelectorAll('[data-sk] .ic').forEach(v => v.remove()); for (const k of skills) artReady(k);
+        for (const k of [...ups, ...stats, ...skills]) ART[k] = { src: ART[k].src + '#' + k }; renderBase(); document.querySelectorAll('[data-sk] .ic').forEach(v => v.remove()); for (const k of skills) artReady(k); updateHud(true);
         o.up = is(imgs('.up'), ups); const bg = getComputedStyle($('base')).backgroundImage; o.bg = $('base').classList.contains('lit') && bg.includes('data:image/png') && bg.includes('linear-gradient');
-        o.skill = is(imgs('.sk'), ['attack', 'whirl', 'dash', 'bolt'].map(s => 'icon_skill_' + s)) && is(imgs('.tb'), ['attack', 'whirl', 'dash', 'bolt'].map(s => 'icon_skill_' + s)); artReady('icon_skill_whirl'); o.once = document.querySelectorAll('.sk[data-sk=whirl] .ic').length;
-        startRun(); window.update = () => {}; const seen = new Set(); let good = true; for (let i = 0; i < 60; i++) { run.pendingLv = 1; openLevelUp(); cardOpts.forEach((c, j) => { const want = c.type === 'skill' ? 'icon_skill_' + c.k : 'icon_stat_' + c.c.key; seen.add(want); const el = document.querySelectorAll('.card')[j]; if (el.querySelector('img.ic')?.src !== ART[want].src || !el.textContent.includes(c.type === 'skill' ? SKILLS[c.k].name : c.c.name)) good = false; }); }
+        o.skill = is(imgs('.sk'), ['attack', 'whirl', 'dash', 'bolt'].map(s => 'icon_skill_' + s)) && is(imgs('.tb'), ['attack', 'whirl', 'dash', 'bolt'].map(s => 'icon_skill_' + s)); artReady('icon_skill_attack'); updateHud(true); o.once = document.querySelectorAll('.sk[data-sk=whirl] .ic').length * document.querySelectorAll('.sk[data-sk=atk] .ic').length;
+        startRun(); window.update = () => {}; const seen = new Set(); let good = true; for (let i = 0; i < 160; i++) { player.skills = perSkill(); if (i % 2) hold3(); run.pendingLv = 1; openLevelUp(); cardOpts.forEach((c, j) => { const want = c.type === 'skill' ? 'icon_skill_' + c.k : 'icon_stat_' + c.c.key; seen.add(want); const el = document.querySelectorAll('.card')[j]; if (el.querySelector('img.ic')?.src !== ART[want].src || !el.textContent.includes(c.type === 'skill' ? SKILLS[c.k].name : c.c.name)) good = false; }); }
         o.card = `${good} ${seen.size}`; for (const k of [...stats, ...skills]) delete ART[k]; openLevelUp(); o.cardPlain = imgs('.card').every(v => v === null) && [...document.querySelectorAll('.card .n')].every(v => v.textContent); show('levelup', false); state = 'pause';
-        // 床と壁
-        await fakeArt([1, 2, 3].map(z => ['tiles_z' + z, 320, 40, 8])); const draw = fn => { const u = []; const org = ctx.drawImage, orf = ctx.fillRect; let fill = 0; ctx.drawImage = function (im, sx, sy, sw, sh, x, y, w, h2) { u.push([im, sx / 40, x / TILE, y / TILE, w, sw]); return org.call(this, im, sx, sy, sw, sh, x, y, w, h2); }; ctx.fillRect = function (...a) { fill++; return orf.apply(this, a); }; try { fn(); } finally { delete ctx.drawImage; delete ctx.fillRect; } return [u, fill]; };
+        // 前からの床と壁（新しい絵 floor_z・wall_z が読めないときの控え。新しい絵のほうは 21 で確かめる）
+        for (const z of [1, 2, 3]) { delete ART['floor_z' + z]; delete ART['wall_z' + z]; } await fakeArt([1, 2, 3].map(z => ['tiles_z' + z, 320, 40, 8])); const draw = fn => { const u = []; const org = ctx.drawImage, orf = ctx.fillRect; let fill = 0; ctx.drawImage = function (im, sx, sy, sw, sh, x, y, w, h2) { u.push([im, sx / 40, x / TILE, y / TILE, w, sw]); return org.call(this, im, sx, sy, sw, sh, x, y, w, h2); }; ctx.fillRect = function (...a) { fill++; return orf.apply(this, a); }; try { fn(); } finally { delete ctx.drawImage; delete ctx.fillRect; } return [u, fill]; };
         o.zone = []; o.tile = true; for (const f2 of [3, 13, 23, 33]) { run.floor = f2; startFloor(); camX = player.x; camY = player.y; const [u, fill] = draw(drawTiles); o.zone.push([1, 2, 3].find(z => u.every(v => v[0] === ART['tiles_z' + z])) + ':' + fill);
           const kinds = new Set(); for (const [, n, x, y, w, sw] of u) { kinds.add(n); const open = map.t[y * map.W + x], below = y + 1 < map.H && map.t[(y + 1) * map.W + x], h = thash(x, y), want = open ? (h % 13 === 0 ? 4 : h % 17 === 0 ? 5 : h & 3) : below ? 7 : 6; if (n !== want || w <= TILE || sw !== 40) o.tile = `${x},${y} ${n} ${want}`; } if (kinds.size !== 8) o.tile = '種類が' + kinds.size; }
         for (const z of [1, 2, 3]) delete ART['tiles_z' + z]; const [u0, fill0] = draw(drawTiles); o.tilePlain = u0.length === 0 && fill0 > 50;
         return o;
       });
-      check('灯台の背景: 絵を読み込み、灯台の画面の後ろに敷く', r.realBg === '480x270 true true', r.realBg);
-      check('アイコン: スキル・能力・灯台の強化の絵20個を読み込む', r.icons === '20 ', r.icons);
-      check('アイコン: 灯台の強化8つとスキルのボタン4つに、本物の絵が名前どおりに出る', r.iconUp === true && r.iconSk === true, J([r.iconUp, r.iconSk]));
+      check('灯台の背景: 重ねる景色を出し、その絵が読めないときは1枚の絵を灯台の画面の後ろに敷く', r.realBg === '480x270 true false true false none true', r.realBg);
+      check('アイコン: スキル・能力・灯台の強化の絵26個を読み込む', r.icons === '26 ', r.icons);
+      check('アイコン: 灯台の強化8つとスキルのボタン4つに、本物の絵が名前どおりに出る。空いている枠には出ない', r.iconUp === true && r.iconSk === true, J([r.iconUp, r.iconSk]));
       check('床と壁: 3区画の絵を読み込む', r.real === '320x40,320x40,320x40', r.real);
       check('受け入れ口: 灯台の強化・スキルのボタン・背景に、読めた絵が入る', r.before && r.up && r.skill && r.once === 1 && r.bg, J([r.before, r.up, r.skill, r.once, r.bg]));
-      check('受け入れ口: レベルアップのカードに、スキルと能力の絵が入る。無ければ文字だけ', r.card === 'true 11' && r.cardPlain, J([r.card, r.cardPlain]));
+      check('受け入れ口: レベルアップのカードに、スキルと能力の絵が入る。無ければ文字だけ', r.card === 'true 17' && r.cardPlain, J([r.card, r.cardPlain]));
       check('受け入れ口: 床と壁は、区画ごとの絵から8種類を使い分ける', J(r.zone) === '["1:0","2:0","3:0","1:0"]' && r.tile === true, J([r.zone, r.tile]));
       check('受け入れ口: 床と壁の絵が無いときは、これまでどおり色で塗る', r.tilePlain === true, String(r.tilePlain));
       await cf.close();
@@ -1213,10 +1215,10 @@ window.__t = {
       const home = (evo, lv = 3) => { state = 'play'; run.pendingLv = 0; hazards = []; fx = []; pshots = []; eshots = []; drops = []; enemies = []; Object.assign(player, { x: map.start.x, y: map.start.y, hp: 1e6, maxHp: 1e6, dashT: 0, whirlT: 0, twinT: 0, trailAt: null, iframes: 0, face: 0, skills: { whirl: lv, dash: lv, bolt: lv }, cds: { whirl: 0, dash: 0, bolt: 0 }, evo: { whirl: false, dash: false, bolt: false, ...evo } }); };
       const put = (type, dx, dy, set = {}) => { const e = makeEnemy(type, player.x + dx, player.y + dy, 1); Object.assign(e, { hp: 1e9, maxHp: 1e9, spd: 0, cd: 99, touchCd: 99, aggro: true }, set); enemies.push(e); return e; };
       const tick = (sec, each) => { for (let i = 0; i < sec * 60; i++) { input.keys.clear(); input.atkKey = input.atkTouch = input.atkMouse = false; readInput(); state = 'play'; up(1 / 60); each?.(i); } };
-      // カード: Lv2 では出ず、Lv3 で必ず1枚。選ぶと効いて、もう出ない
+      // カード: Lv2 では出ず、Lv3 で必ず2枚（2つの変化）。選ぶと効いて、もう出ない
       const evoCards = () => { let n = 0; for (let i = 0; i < 40; i++) { run.pendingLv = 1; openLevelUp(); n += cardOpts.filter(v => v.type === 'evo').length; } return n; };
       home({}); player.skills = { whirl: 2, dash: 2, bolt: 2 }; const n2 = evoCards(); player.skills.whirl = 3; const n3 = evoCards(); const el = document.querySelector('.card.evo'); o.text = [...el.querySelectorAll('.k,.n,.d')].map(v => v.textContent).join('|');
-      run.pendingLv = 1; chooseCard(cardOpts.findIndex(v => v.type === 'evo')); o.card = [n2, n3, player.evo.whirl, evoCards()].join(' '); show('levelup', false); state = 'play'; updateHud(true); o.hud = document.querySelector('.sk[data-sk=whirl] .rk').textContent + ' ' + document.querySelector('.sk[data-sk=dash] .rk').textContent; openBag(); o.bag = $('statList').textContent.includes('変化したスキル：引き寄せの渦'); closeBag();
+      run.pendingLv = 1; chooseCard(cardOpts.findIndex(v => v.type === 'evo')); o.card = [n2, n3, player.evo.whirl, evoCards()].join(' '); show('levelup', false); state = 'play'; updateHud(true); o.hud = document.querySelector('.sk[data-sk=whirl] .rk').textContent + ' ' + document.querySelector('.sk[data-sk=dash] .rk').textContent; openBag(); o.bag = $('statList').textContent.includes('旋風斬 Lv3◆引き寄せの渦、疾風 Lv2、灯火弾 Lv2'); closeBag();
       // 引き寄せの渦: 届かない所の敵も当たる。主・構えの途中・壁の向こうは引き寄せない
       const spin = evo => { home({ whirl: evo }); const a = put('ghoul', 185, 0), b = put('ghoul', 0, -170), boss = put('ghoul', -190, 0, { boss: true, ai: 'none' }), aim = put('ghoul', 0, 185, { telegraph: {} }); const x0 = [boss.x, aim.y]; useSkill('whirl'); let at = null; tick(0.5, i => { if (at === null && (a.hp < 1e9 || fx.some(f => f.k === 'whirl'))) at = i; }); return [[a, b, boss, aim].map(e => +(e.hp < 1e9)).join(''), Math.abs(boss.x - x0[0]) < 1 && Math.abs(aim.y - x0[1]) < 1, at]; };
       const on = spin(true), off = spin(false); o.pull = J2([on[0], on[1], on[2] >= 8 && on[2] <= 11, off[0]]);
@@ -1226,12 +1228,12 @@ window.__t = {
       const t1 = run_(true), t0 = run_(false); o.trail = J2([t1[0] >= 7 && t1[0] <= 12, t1[1] >= 5 && t1[1] <= 6, t1[2], t1[3], t0[0], t0[1]]); o.trailRaw = J2([t1, t0]);
       // はぜる灯: 1回だけ3つに分かれて、少し離れた敵にも当たる
       const shoot = evo => { home({ bolt: evo }); put('ghoul', 160, 0); const ring = [0, 1, 2, 3, 5, 6, 7].map(i => put('ghoul', 160 + Math.cos(i * TAU / 8) * 135, Math.sin(i * TAU / 8) * 135)); player.x -= 0; input.mode = 'touch'; const org = explodeAt; let booms = [], most = 0; window.explodeAt = (x, y, rad, m) => { booms.push(rad); org(x, y, rad, m); }; const aim = aimAngle; window.aimAngle = () => 0; useSkill('bolt'); window.aimAngle = aim; tick(1.5, () => { most = Math.max(most, pshots.length); }); window.explodeAt = org; return [booms.join(), most, ring.filter(e => e.hp < 1e9).length]; };
-      const s1 = shoot(true), s0 = shoot(false); o.split = J2([s1[0], s1[1], s1[2] >= 2, s0[0], s0[2]]); o.splitRaw = J2([s1, s0]);
-      startRun(); o.reset = Object.values(player.evo).every(v => v === false);
+      const rnd0 = Math.random; Math.random = () => 0.25; const s1 = shoot(true), s0 = shoot(false); Math.random = rnd0; /* 飛び散る向きを決めておく */ o.split = J2([s1[0], s1[1], s1[2] >= 2, s0[0], s0[2]]); o.splitRaw = J2([s1, s0]);
+      startRun(); o.reset = Object.values(player.evo).every(v => v === 0);
       function J2(v) { return JSON.stringify(v); }
       return o;
     });
-    check('スキルの変化: Lv3 になると、選ぶまで毎回1枚出て、選んだ後は出ない', r.card === '0 40 true 0' && r.text === '旋風斬が変化|引き寄せの渦|旋風斬で回る直前に、周りの敵を引き寄せる', J([r.card, r.text]));
+    check('スキルの変化: Lv3 になると、選ぶまで毎回2枚（2つの変化）が出て、選んだ後は出ない', r.card === '0 80 1 0' && r.text === '旋風斬が変化　どちらか1つ|引き寄せの渦|旋風斬で回る直前に、周りの敵を引き寄せる', J([r.card, r.text]));
     check('スキルの変化: スキルの欄に◆が付き、バッグに名前が出る', r.hud === '◆Lv3 Lv2' && r.bag, J([r.hud, r.bag]));
     check('スキルの変化: 引き寄せの渦は、離れた敵を引き寄せてから回る。主と、構えの途中の敵は動かさない', r.pull === '["1100",true,true,"0000"]', r.pull);
     check('スキルの変化: 引き寄せの渦は、壁の向こうの敵を引き寄せない', r.wall === true, String(r.wall));
@@ -1279,11 +1281,11 @@ window.__t = {
         startRun(); window.update = () => {}; run.floor = 125; startFloor(); player.maxHp = 12345; player.hp = 12340; player.lv = 128; run.shards = 123456; map.stairs = { x: player.x, y: player.y }; bossRef = { hp: 5, maxHp: 10, x: 0, y: 0 }; bossAwake = true; $('bossName').textContent = '灯を呑むもの'; show('bossWrap', true); for (let i = 0; i < 3; i++) toast('拾った：', '#fff', '灼けつく灯守りの外套 ▲'); updateHud(true);
         for (const stairs of [false, true]) { // 主と戦っている間と、階段の上（主の棒と階段のボタンは、同時には出ない）
         if (stairs) { bossRef = null; show('bossWrap', false); onStairs = true; updateHud(true); }
-        const wrap = $('bossWrap'), bar = box($('bossBar')), hud = { 体力など: box($('hudTL')), 地図: box(document.querySelector('.mapbox')), バッグ: box($('btnBag')), 停止: box($('btnPause')), 主の名前と棒: { l: Math.min(box(wrap).l, bar.l - 54), r: Math.max(box(wrap).r, bar.r + 54), t: box(wrap).t, b: bar.b + 16 }, 拾った知らせ: box($('toasts')), 帰る: box($('homeBtn')), 下りる: box($('stairsBtn')) }; for (const k of stairs ? ['主の名前と棒'] : ['帰る', '下りる']) delete hud[k];
+        const wrap = $('bossWrap'), bar = box($('bossBar')), hud = { 体力など: box($('hudTL')), 地図: box(document.querySelector('.mapbox')), バッグ: box($('btnBag')), 停止: box($('btnPause')), 灯の明るさ: box($('btnWick')), 主の名前と棒: { l: Math.min(box(wrap).l, bar.l - 54), r: Math.max(box(wrap).r, bar.r + 54), t: box(wrap).t, b: bar.b + 16 }, 拾った知らせ: box($('toasts')), 帰る: box($('homeBtn')), 下りる: box($('stairsBtn')) }; for (const k of stairs ? ['主の名前と棒'] : ['帰る', '下りる']) delete hud[k];
         document.querySelectorAll(touch ? '.tb' : '.sk').forEach((e, i) => { hud['スキル' + i] = box(e); if (on(e) === false) bad.push('スキルが出ていない'); }); const K = Object.keys(hud);
         for (let i = 0; i < K.length; i++) { const a = hud[K[i]]; if (a.l < 0 || a.r > innerWidth || a.t < 0 || a.b > innerHeight) bad.push(K[i] + 'が画面の外'); for (let j = i + 1; j < K.length; j++) if (hit(a, hud[K[j]]) && !(K[i].startsWith('スキル') && touch)) bad.push(`${K[i]}と${K[j]}が重なる`); }
         if (stairs && hit(hud.帰る, { l: innerWidth / 2 - 14, r: innerWidth / 2 + 14, t: innerHeight / 2 - 40, b: innerHeight / 2 })) bad.push('帰るボタンが灯守りを隠す'); }
-        for (const id of ['btnBag', 'btnPause']) { const s = $(id).querySelector('span'); if (!$(id).textContent.trim() || box(s).w > 1.5 || !getComputedStyle($(id).querySelector('.mk')).backgroundImage.includes('ui_marks')) bad.push(id + 'の印'); } text(document, '#homeBtn,#stairsBtn', '戦闘');
+        for (const id of ['btnBag', 'btnPause']) { const s = $(id).querySelector('span'); if (!$(id).textContent.trim() || box(s).w > 1.5 || !getComputedStyle($(id).querySelector('.mk')).backgroundImage.includes('ui_marks')) bad.push(id + 'の印'); } if (box($('btnWick')).w < 44 || box($('btnWick')).h < 44 || !getComputedStyle($('btnWick').querySelector('.mk')).backgroundImage.includes('ui_lamp')) bad.push('灯の明るさの印'); text(document, '#homeBtn,#stairsBtn', '戦闘');
         player.skills = { whirl: 3, dash: 3, bolt: 3 }; run.pendingLv = 2; for (let i = 0; i < 25; i++) { openLevelUp(); text($('levelup'), '.card .n,.card .d,.plate', '札'); for (const v of document.querySelectorAll('.card')) { const f = box(v); for (const e of v.querySelectorAll('.ic,.k,.n,.d,.hot')) { const b = box(e); if (b.l < f.l + 14 || b.r > f.r - 14 || b.t < f.t + 10 || b.b > f.b - 12) bad.push('札の縁に当たる ' + e.className); } } } show('levelup', false);
         state = 'play'; player.bag = Array.from({ length: 15 }, (_, i) => makeItem(120, 0, ['weapon', 'armor', 'charm'][i % 3], 'legend')); openBag(); for (let i = 0; i < 15; i += 4) { document.querySelectorAll('#cells .cell')[i].click(); text($('bag'), '.btn,.plate,.detail .nm,.detail .d', 'バッグ'); const f = box($('detail')); for (const e of $('detail').querySelectorAll('li,.btn,.nm,.diff span')) if (box(e).r > f.r - 10 || box(e).l < f.l + 8) bad.push('性能の紙からはみ出す'); } if ($('bag').scrollWidth > $('bag').clientWidth) bad.push('バッグが横にはみ出す'); closeBag();
         openPause(); show('giveUpConfirm', true); text($('pause'), '.btn,.plate', '一時停止'); resume(); run.shardLog.home = 25000; endRun('home'); text($('result'), '.btn,.plate', '結果');
@@ -1300,7 +1302,7 @@ window.__t = {
       const PAPER = 'rgb(208,175,142)', BRASS = 'rgb(183,126,68)', WOOD = 'rgb(74,56,53)', LEATHER = 'rgb(56,41,42)';
       meta.shards = 100; meta.up = { hp: 10, atk: 2 }; carried = { floor: 3, shards: 5 }; renderBase();
       look('.purse .lbl,.purse .amt,.sync,.carried,.up .nm,.up small,.up .d,.howto summary,.howto p,.howto b,.howto kbd', PAPER); look('.up .btn:not(:disabled),.up .btn:not(:disabled) .c,#btnStart', BRASS); look('.up .btn:disabled', 'rgb(140,123,104)', 3); look('#base .snd', WOOD);
-      startRun(); window.update = () => {}; player.skills = { whirl: 3, dash: 1, bolt: 0 }; do openLevelUp(); while (!cardOpts.some(o => o.type === 'evo') || !cardOpts.some(o => o.type === 'stat')); look('.card .k,.card .n,.card .d', PAPER); look('#luTitle', BRASS); show('levelup', false); state = 'play';
+      startRun(); window.update = () => {}; player.skills = { whirl: 3, dash: 1, bolt: 1 }; do openLevelUp(); while (!cardOpts.some(o => o.type === 'evo') || !cardOpts.some(o => o.type === 'stat')); look('.card .k,.card .n,.card .d', PAPER); look('#luTitle', BRASS); show('levelup', false); state = 'play';
       player.bag = RARITY.map(r => makeItem(20, 0, 'weapon', r.key)); openBag(); for (let i = 0; i < 4; i++) { document.querySelectorAll('#cells .cell')[i].click(); look('#detail .nm', PAPER); look('#detail .meta,#detail li,#detail .diff span,#detail .cmp', PAPER); } look('#detail .sp', PAPER); look('#detail .btn', BRASS); look('.stats div,.stats b,#bag .sect h3,.slot .nm,.cell .arw', LEATHER); look('.slot .sl', LEATHER); closeBag();
       endRun('home'); look('.reslist span', PAPER); return [n, [...new Set(bad)].join(' / ')];
     });
@@ -1312,6 +1314,928 @@ window.__t = {
     const plain = await b.evaluate(() => { const w = e => Math.round(e.getBoundingClientRect().width), o = [document.documentElement.classList.contains('ui'), getComputedStyle($('btnStart')).borderImageSource, w(document.querySelector('.logo')), w(document.querySelector('h1 span')) > 100]; $('btnStart').click(); o.push(state, $('btnBag').querySelector('span').getBoundingClientRect().width > 20, getComputedStyle($('btnBag').querySelector('.mk')).display); return o; });
     check('画面の部品: 絵が1つでも読めないときは、線と色だけの見た目に戻る', J(plain) === '[false,"none",0,true,"play",true,"none"]', J(plain));
     await cb.close();
+  }
+
+  // 20. BGM: 場面ごとの曲・重ねての入れ替え・くり返しのつなぎ目・大きさ・ファイルが無いとき
+  {
+    const NAMES = ['base', 'z1', 'z2', 'z3', 'boss'], snd = path.join(__dirname, '..', 'snd'), files = NAMES.filter(n => fs.existsSync(path.join(snd, `bgm_${n}.js`))), size = files.reduce((a, n) => a + fs.statSync(path.join(snd, `bgm_${n}.js`)).size, 0) / 1e6;
+    check('BGM: 5場面の曲がそろっていて、合わせて10MB以内', files.length === 5 && size < 10, `${files.join()} ${size.toFixed(1)}MB`);
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }), asked = [], p = await c.newPage(); p.on('pageerror', e => pageErrors.push('BGM: ' + e.message)); p.on('request', r => { const m = r.url().match(/bgm_(\w+)\.js/); if (m) asked.push(m[1]); });
+    await p.goto(pathToFileURL(PAGE).href); await p.evaluate(HELPERS); await p.waitForTimeout(300); const cold = [asked.join(), await p.evaluate(() => bgm.now === null)];
+    const until = n => p.waitForFunction(v => (bgm.now?.name ?? null) === v, n, { timeout: 8000 }).then(() => true, () => false);
+    await p.mouse.click(5, 5); const base = await until('base'), only = asked.join(); await p.click('#btnStart'); await p.evaluate(() => { __t.skipLevelUps(); damagePlayer = () => {}; enemies = []; }); const z1 = await until('z1');
+    check('BGM: 画面に触るまで読まず鳴らさず、触ると灯台の曲、潜ると坑道の曲。読むのは要る曲だけ', cold[0] === '' && cold[1] && base && only === 'base' && z1 && asked.join() === 'base,z1', J([cold, base, only, z1, asked.join()]));
+    // 入れ替わりの途中は、前の曲が消えながら次の曲が大きくなる。本当に音が出ているかは、出口で波を測る
+    const sw = await p.evaluate(async () => {
+      const an = sound.ctx.createAnalyser(), w = new Float32Array(an.fftSize = 8192), rest = s => new Promise(r => setTimeout(r, s * 1000)), level = () => { an.getFloatTimeDomainData(w); return Math.sqrt(w.reduce((a, v) => a + v * v, 0) / w.length); }; sound.music.connect(an);
+      await rest(2.2); const a = Math.max(level(), (await rest(0.4), level()), (await rest(0.4), level())), old = bgm.now; run.floor = 11; startFloor(); enemies = []; for (let i = 0; i < 80 && bgm.now?.name !== 'z2'; i++) await rest(0.1);
+      await rest(0.35); const mid = [old.g.gain.value, bgm.now.g.gain.value]; await rest(2.2); return { a, mid, end: [old.g.gain.value, bgm.now.g.gain.value], name: bgm.now.name, kept: Object.keys(bgm.buf).join(), want: BGM_VOL.z2, from: BGM_VOL.z1, loop: [bgm.now.src.loop, bgm.now.src.loopStart === BGM_PAD, Math.abs(bgm.now.src.loopEnd - BGM_PAD - bgm.buf.z2.len) < 1e-3].join() };
+    });
+    check('BGM: 本当に音が出ていて、区域が変わると重なりながら入れ替わり、前の曲は捨てる', sw.a > 0.002 && sw.mid[0] < sw.from * 0.8 && sw.mid[0] > sw.from * 0.02 && sw.mid[1] > 0.02 && sw.mid[1] < sw.want && sw.end[0] < 0.01 && Math.abs(sw.end[1] - sw.want) < 0.01 && sw.name === 'z2' && sw.kept === 'z2' && sw.loop === 'true,true,true', J(sw));
+    // 場面と曲の組み合わせ
+    const map1 = await p.evaluate(() => {
+      const o = [], at = (f, fn) => { run.floor = f; startFloor(); enemies = map.boss ? enemies : []; state = 'play'; if (fn) fn(); o.push(bgmScene()); }; update = () => {}; tickBgm = () => {};
+      at(1); at(10); at(11); at(21); at(31); at(5); at(5, wakeBoss); at(5, () => { wakeBoss(); state = 'pause'; }); at(5, () => { wakeBoss(); bossRef.hp = 0; }); at(5, () => { state = 'dead'; }); state = 'play'; endRun('dead'); o.push(bgmScene()); $('btnResBack').click(); o.push(bgmScene()); return o.map(v => v ?? 'なし').join(' ');
+    });
+    check('BGM: 区域ごとの曲、主が目を覚ますと主の曲、倒すと区域の曲、力尽きたときと結果は曲なし', map1 === 'z1 z1 z2 z3 z1 z1 boss boss z1 なし なし base', map1);
+    await c.close();
+    // 大きさ: 手を止める画面では半分、小・切にも従う。主の階では主の曲を先に読む
+    const c2 = await browser.newContext({ viewport: { width: 1280, height: 720 } }), q = await c2.newPage(), ask2 = []; q.on('pageerror', e => pageErrors.push('BGM: ' + e.message)); q.on('request', r => { const m = r.url().match(/bgm_(\w+)\.js/); if (m) ask2.push(m[1]); }); await q.goto(pathToFileURL(PAGE).href); await q.evaluate(HELPERS); await q.waitForTimeout(200); await q.click('#btnStart');
+    const vol = await q.evaluate(async () => {
+      __t.skipLevelUps(); damagePlayer = () => {}; enemies = []; const rest = s => new Promise(r => setTimeout(r, s * 1000)), v = async () => { await rest(0.9); return +sound.music.gain.value.toFixed(2); }, o = [await v()]; state = 'road'; o.push(await v()); state = 'play'; await v();
+      openPause(); o.push(await v()); nextSound(); o.push(await v()); resume(); o.push(await v()); nextSound(); await rest(0.2); o.push(sound.ctx.state); nextSound(); await rest(0.3); o.push(await v()); run.floor = 5; startFloor(); await rest(2); const keep = [!!bgm.buf.boss]; wakeBoss(); damagePlayer = () => {}; await rest(0.4); keep.push(bgm.now?.name); bossRef.hp = 0; await rest(0.5); keep.push(bgm.on, !!bgm.buf.boss); run.floor = 6; startFloor(); enemies = []; await rest(0.4); keep.push(!!bgm.buf.boss, bgm.now?.name); return [o, keep.join()];
+    });
+    check('BGM: 道を選ぶ間と一時停止では半分の大きさ、音の小・切に従う。主の階に着くと主の曲を先に読み、起きたらすぐ鳴らし、階を離れたら捨てる', J(vol[0]) === '[0.8,0.4,0.4,0.15,0.3,"suspended",0.8]' && ask2.includes('boss') && vol[1] === 'true,boss,z1,true,false,z1', J([vol, ask2.join()]));
+    // くり返しのつなぎ目: ほどいた長さが足り、つなぎ目の段差がその前後の揺れより大きくなく、前後で大きさが急に変わらない
+    const seam = await q.evaluate(async names => {
+      const o = {}; for (const n of names) {
+        delete bgm.wait[n]; delete bgm.buf[n]; await loadBgm(n); const { b, len } = bgm.buf[n], sr = b.sampleRate, x = new OfflineAudioContext(2, sr * 4, sr), s = x.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = BGM_PAD; s.loopEnd = BGM_PAD + len; s.connect(x.destination); s.start(0, BGM_PAD + len - 2);
+        const d = (await x.startRendering()).getChannelData(0), k = 2 * sr, step = i => Math.abs(d[i] - d[i - 1]), rms = (a, z) => Math.sqrt(d.slice(a, z).reduce((p, v) => p + v * v, 0) / (z - a)); let big = 0, at = 0; for (let i = k - sr; i < k + sr; i++) { if (Math.abs(i - k) <= 40) at = Math.max(at, step(i)); else big = Math.max(big, step(i)); }
+        // その曲の中で、となり合う0.25秒どうしの大きさがふだんどれだけ変わるか（下から9割の値）
+        const m = b.getChannelData(0), q = sr >> 2, st = []; for (let i = Math.round(BGM_PAD * sr) + q; i + q < m.length; i += q >> 1) { let a = 0, z = 0; for (let k = 0; k < q; k++) { a += m[i - q + k] ** 2; z += m[i + k] ** 2; } st.push(Math.abs(10 * Math.log10((z + 1e-12) / (a + 1e-12)))); } st.sort((a, b) => a - b); const usual = st[Math.floor(st.length * 0.9)];
+        let peak = 0; for (let c = 0; c < 2; c++) for (const v of b.getChannelData(c)) peak = Math.max(peak, Math.abs(v));
+        o[n] = [+(b.duration - len).toFixed(2), +(at / big).toFixed(2), +(20 * Math.log10(rms(k, k + sr / 4) / rms(k - sr / 4, k))).toFixed(1), +peak.toFixed(2), Math.round(len), +(20 * Math.log10(Math.sqrt([0, 1].reduce((t, c) => t + b.getChannelData(c).reduce((a, v) => a + v * v, 0), 0) / b.length / 2) * BGM_VOL[n])).toFixed(1), +usual.toFixed(1)]; delete bgm.buf[n]; delete bgm.wait[n];
+      } return o;
+    }, files);
+    check('BGM: どの曲も50秒以上あり、くり返す所で音が途切れず、段差も、その曲のふだんより急な大きさの変化もない', files.length === 5 && Object.values(seam).every(([extra, jump, db, peak, len, , usual]) => extra > 0.45 && extra < 0.7 && jump <= 1 && Math.abs(db) <= usual && usual > 1 && peak < 1.02 && len >= 50), J(seam));
+    const LEVEL = { base: -26, z1: -23, z2: -24, z3: -21, boss: -20 }; check('BGM: 曲ごとの大きさが、効果音に合わせて測った値のまま（曲を替えたら測り直す）', files.length === 5 && Object.entries(seam).every(([n, v]) => Math.abs(v[5] - LEVEL[n]) < 1), J(Object.fromEntries(Object.entries(seam).map(([n, v]) => [n, v[5]]))));
+    await c2.close();
+    // 曲が無い・こわれているとき
+    const alive = [];
+    for (const kill of ['無い', 'こわれた曲', 'つなげない']) {
+      const cx = await browser.newContext({ viewport: { width: 1280, height: 720 } }); if (kill === 'つなげない') await cx.addInitScript('AudioContext.prototype.createBufferSource = () => { throw new Error("broken"); };'); else await cx.route('**/bgm_*.js', r => kill === '無い' ? r.abort() : r.fulfill({ body: 'window.BGM_DATA = new Proxy({}, { get: () => ({ len: 9, mp3: "AAAA" }) });', contentType: 'text/javascript' }));
+      const x = await openGame(cx); await x.click('#btnStart'); await x.waitForTimeout(700); alive.push(await x.evaluate(() => { const t = run.time; return new Promise(r => setTimeout(() => r(bgm.now === null && (state === 'play' || state === 'levelup') && player.hp > 0), 200)); })); await cx.close();
+    }
+    check('BGM: 曲のファイルが無くても、こわれていても、ゲームは動く', J(alive) === '[true,true,true]', J(alive));
+  }
+
+  // 21. 新しいマップの絵: 大きさ・継ぎ目・壁の組み合わせ・飾りと置物の場所・絵が無いとき
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await openGame(c), art = path.join(__dirname, '..', 'art'), zones = [1, 2, 3].filter(z => fs.existsSync(path.join(art, `floor_z${z}.png`)));
+    const real = await p.evaluate(zones => Object.fromEntries(zones.map(z => [z, { size: ['floor', 'wall', 'deco', 'prop'].map(k => { const i = ART[`${k}_z${z}`]; return i ? `${i.naturalWidth}x${i.naturalHeight}` : 'なし'; }).join() }])), zones);
+    // 絵の中身は、ファイルを直接ほどいて調べる
+    const png = f => { const b = fs.readFileSync(path.join(art, f)), w = b.readUInt32BE(16), h = b.readUInt32BE(20), type = b[25], ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[type]; let o = 8, dat = [], pal, trn; while (o < b.length) { const n = b.readUInt32BE(o), t = b.toString('latin1', o + 4, o + 8), d = b.subarray(o + 8, o + 8 + n); if (t === 'IDAT') dat.push(d); if (t === 'PLTE') pal = d; if (t === 'tRNS') trn = d; o += n + 12; }
+      const raw = require('zlib').inflateSync(Buffer.concat(dat)), st = w * ch, out = Buffer.alloc(st * h); if (b[24] !== 8 || b[28]) throw new Error(f + ' は8ビットの PNG ではない'); for (let y = 0; y < h; y++) { const ft = raw[y * (st + 1)]; for (let x = 0; x < st; x++) { const a = x >= ch ? out[y * st + x - ch] : 0, u = y ? out[(y - 1) * st + x] : 0, q = x >= ch && y ? out[(y - 1) * st + x - ch] : 0, pa = Math.abs(u - q), pb = Math.abs(a - q), pc = Math.abs(a + u - 2 * q); out[y * st + x] = raw[y * (st + 1) + 1 + x] + [0, a, u, (a + u) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? u : q][ft]; } }
+      return { w, h, at: (x, y) => { const i = (y * w + x) * ch; return type === 3 ? [pal[out[i] * 3], pal[out[i] * 3 + 1], pal[out[i] * 3 + 2], trn?.[out[i]] ?? 255] : type === 6 ? [...out.subarray(i, i + 4)] : type === 2 ? [...out.subarray(i, i + 3), 255] : [out[i], out[i], out[i], ch === 2 ? out[i + 1] : 255]; } }; };
+    const lum = q => q[0] * 0.3 + q[1] * 0.59 + q[2] * 0.11, bad = [];
+    for (const z of zones) {
+      if (real[z].size !== '320x320,320x180,288x48,256x80') { bad.push(`区画${z} 大きさ ${real[z].size}`); continue; }
+      const F = png(`floor_z${z}.png`), W = png(`wall_z${z}.png`), D = png(`deco_z${z}.png`), P = png(`prop_z${z}.png`), dif = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]), avg = (n, f) => { let s = 0; for (let i = 0; i < n; i++) s += f(i); return s / n; };
+      const seamX = (I, h, x0, w, y0 = 0) => avg(h, y => dif(I.at(x0 + w - 1, y0 + y), I.at(x0, y0 + y))) / Math.max(1, avg(h, y => avg(w - 1, x => dif(I.at(x0 + x, y0 + y), I.at(x0 + x + 1, y0 + y))))), seamY = (I, w, x0, h, y0 = 0) => avg(w, x => dif(I.at(x0 + x, y0 + h - 1), I.at(x0 + x, y0))) / Math.max(1, avg(w, x => avg(h - 1, y => dif(I.at(x0 + x, y0 + y), I.at(x0 + x, y0 + y + 1)))));
+      const s = [seamX(F, 320, 0, 320), seamY(F, 320, 0, 320), seamX(W, 60, 0, 320)]; if (s.some(v => v > 2)) bad.push(`区画${z} 継ぎ目 ${s.map(v => v.toFixed(1))}`);
+      let clear = 0; for (const I of [F, W]) for (let y = 0; y < I.h; y++) for (let x = 0; x < I.w; x++) if (I.at(x, y)[3] !== 255) clear++; if (clear) bad.push(`区画${z} 床か壁に透明 ${clear}`);
+      let half = 0; for (const I of [D, P]) for (let y = 0; y < I.h; y++) for (let x = 0; x < I.w; x++) { const a = I.at(x, y)[3]; if (a && a !== 255) half++; } if (half) bad.push(`区画${z} 飾りか置物に半透明 ${half}`);
+      for (const [I, w, n, k] of [[D, 48, 6, '飾り'], [P, 64, 4, '置物']]) for (let i = 0; i < n; i++) { let on = 0, edge = 0; for (let y = 0; y < I.h; y++) for (let x = 0; x < w; x++) if (I.at(i * w + x, y)[3]) { on++; if (!x || x === w - 1) edge++; } if (on < 40 || edge) bad.push(`区画${z} ${k}${i + 1} 点${on} 端${edge}`); }
+      const L = (I, x0, y0, w, h) => avg(h, y => avg(w, x => lum(I.at(x0 + x, y0 + y)))), face = L(W, 0, 6, 320, 50), floor = L(F, 0, 0, 320, 320), top = L(W, 240, 60, 80, 120); if (!(face > floor * 1.25 && floor > top * 1.1 && floor < 60)) bad.push(`区画${z} 明るさ 壁面${face.toFixed(0)} 床${floor.toFixed(0)} 壁の上${top.toFixed(0)}`);
+    }
+    check('マップ: 床・壁・飾り・置物の大きさ、継ぎ目、透明、枠のはみ出し、明るさの順（壁面＞床＞壁の上）', zones.length > 0 && !bad.length, bad.join(' / ') || `区画 ${zones.join()}`);
+    // 壁の組み合わせ: 部品ごとに色を変えた見本を読ませ、形の分かっている地図で、出た色を場所ごとに見る
+    const r = await p.evaluate(async () => {
+      const mk = (w, h, f) => { const v = document.createElement('canvas'); v.width = w; v.height = h; f(v.getContext('2d')); return v; }, box = (g, c, ...a) => { g.fillStyle = c; g.fillRect(...a); }, o = {};
+      const wallArt = mk(320, 180, g => { box(g, '#808080', 0, 0, 320, 60); box(g, '#c0c0c0', 0, 0, 320, 6); box(g, '#101010', 0, 60, 320, 120); box(g, '#ff0000', 0, 60, 120, 10); box(g, '#00ff00', 0, 170, 120, 10); box(g, '#0000ff', 0, 60, 10, 120); box(g, '#ffff00', 110, 60, 10, 120); for (const [x, y] of [[0, 60], [110, 60], [0, 170], [110, 170]]) box(g, '#ffffff', x, y, 10, 10);
+        for (const [x, y] of [[150, 90], [200, 90], [150, 140], [200, 140]]) box(g, '#ff00ff', x, y, 10, 10); });
+      for (const z of [1, 2, 3]) { ART['floor_z' + z] = mk(320, 320, g => box(g, '#203040', 0, 0, 320, 320)); ART['wall_z' + z] = wallArt; ART['deco_z' + z] = mk(288, 48, g => { for (let i = 0; i < 6; i++) box(g, `rgb(1,2,${100 + i})`, i * 48, 0, 48, 48); }); ART['prop_z' + z] = mk(256, 80, g => { for (let i = 0; i < 4; i++) box(g, `rgb(3,4,${100 + i})`, i * 64, 0, 64, 80); }); }
+      startRun(); window.update = () => {}; startFloor(); const m = map; m.t.fill(0); carve(m, 8, 8, 8, 6); carve(m, 11, 4, 2, 4); carve(m, 16, 10, 6, 2); m.rooms = []; m.chests = []; m.stairs = null; delete m.open; delete m.face; delete m.dress; delete m.chunks; delete m.chunkKey;
+      const cache = new Map(), at = (x, y) => { const cx = Math.floor(x / 320), cy = Math.floor(y / 320), k = cy * 100 + cx; if (!cache.has(k)) { const v = paintChunk(cx, cy, 1); cache.set(k, v.getContext('2d').getImageData(0, 0, 320, 320).data); } const d = cache.get(k), i = ((y - cy * 320) * 320 + x - cx * 320) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+      const near = (q, hex) => { const w = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), s = Math.max(...q) / Math.max(...w); return Math.max(...q) > Math.max(...w) * 0.3 && w.every((v, i) => Math.abs(q[i] - v * s) < 24); }, T = TILE, want = [];
+      const t = (name, x, y, hex) => { const q = at(x, y); if (!near(q, hex)) want.push(`${name} ${q}`); };
+      // 部屋は (8,8)〜(15,13)、上の通路は x=11〜12、右の通路は y=10〜11
+      t('部屋の床', 10 * T, 11 * T, '#203040'); t('奥の壁面', 9 * T, 8 * T - 20, '#808080'); t('奥の壁面の上のふち', 9 * T, 8 * T - 57, '#c0c0c0'); t('奥の壁面は1.5マス', 9 * T, 8 * T - 50, '#808080');
+      t('左の壁のふち', 8 * T - 3, 11 * T, '#ffff00'); t('左の壁のふちは壁面の横にも付く', 8 * T - 3, 8 * T - 30, '#ffff00'); t('右の壁のふち', 16 * T + 3, 13 * T, '#0000ff'); t('下の壁のふち', 10 * T, 14 * T + 3, '#ff0000');
+      t('部屋の左下の内の角', 8 * T - 5, 14 * T + 5, '#ff00ff'); t('部屋の右下の内の角', 16 * T + 5, 14 * T + 5, '#ff00ff'); t('壁面の左上の内の角', 8 * T - 5, 8 * T - 65, '#ff00ff');
+      t('右の通路の下の外の角', 16 * T + 4, 12 * T + 4, '#ffffff'); t('上の通路の左の外の角', 11 * T - 4, 8 * T - 65, '#ffffff'); t('奥の壁の上のふち', 9 * T, 8 * T - 65, '#00ff00'); t('通路の奥の壁面', 18 * T, 10 * T - 20, '#808080');
+      const far = at(3 * T, 11 * T); o.far = Math.max(...far); o.want = want;
+      // 支えの途切れ: 壁の両端が、どの長さでも石だけの所（130〜190）に来る
+      const cut = []; for (let n = 1; n <= 26; n++) for (const x of [4, 5]) { m.t.fill(0); carve(m, x, 20, n, 3); const f = faceSources(m), a = f[19 * m.W + x] % 160, b = (f[19 * m.W + x + n - 1] + T) % 160, ok = v => v >= 130 || v <= 30; if (!ok(a) || !ok(b)) cut.push(`${n}:${a},${b}`); } o.cut = cut;
+      return o;
+    });
+    check('マップ: 壁の外の角・内の角・辺・手前の壁面を、部屋の形に合わせて選ぶ。遠くは黒へ消える', !r.want.length && r.far === 0, r.want.join(' / ') || String(r.far));
+    check('マップ: 手前の壁面は、どの長さでも木の支えの途中で切れない', !r.cut.length, r.cut.slice(0, 4).join(' / '));
+    const d = await p.evaluate(() => {
+      const o = { bad: [], lamps: 0, props: 0, decos: 0, big: [] }; let n = 0;
+      for (let k = 0; k < 60; k++) {
+        const m = genFloor(k % 6 === 5 ? 5 : 1 + k % 30), before = [m.t.join(''), JSON.stringify(m.stairs), JSON.stringify(m.chests)], a = decorate(m), b = decorate(m); if (JSON.stringify(a.props.map(q => [q.i, q.x, q.y])) !== JSON.stringify(b.props.map(q => [q.i, q.x, q.y])) || JSON.stringify(a.decos) !== JSON.stringify(b.decos)) o.bad.push('同じ階で違う'); if (JSON.stringify(before) !== JSON.stringify([m.t.join(''), JSON.stringify(m.stairs), JSON.stringify(m.chests)])) o.bad.push('地図が変わった');
+        for (const q of a.props) { const x = q.x / TILE, y = Math.round((q.y - 8) / TILE); for (const u of [x - 1, x]) if (!isWallT(u, y - 1, m) || isWallT(u, y, m)) o.bad.push(`壁の前でない ${u},${y}`); if (!q.i) o.lamps++; o.props++; }
+        for (const r2 of m.rooms) { const l = a.props.filter(q => q.room === r2 && !q.i).length; if (l > (r2 === m.arena ? 2 : 1)) o.bad.push('灯が多い ' + l); if (r2 === m.arena) continue; const same = (a2, v) => new Set(a2.map(v)).size < a2.length, inR = q => q.x > r2.x * TILE && q.x < (r2.x + r2.w) * TILE && q.y > r2.y * TILE && q.y < (r2.y + r2.h) * TILE; if (same(a.props.filter(q => q.room === r2), q => q.i) || same(a.decos.filter(inR), q => q.i)) o.bad.push('同じ部屋に同じ物'); }
+        for (const q of a.decos) { o.decos++; if (isWallT(Math.floor(q.x / TILE), Math.floor(q.y / TILE), m)) o.bad.push('壁の中'); if ([m.stairs, ...m.chests].some(s => s && Math.hypot(s.x - q.x, s.y - q.y) < 63)) o.bad.push('階段か宝箱に重なる'); } if (m.arena) o.big.push(a.props.length + '/' + a.decos.length); n += m.rooms.length;
+      } o.bad = [...new Set(o.bad)].slice(0, 5); o.per = [o.props / n, o.decos / n].map(v => +v.toFixed(1)); return o;
+    });
+    check('マップ: 置物は奥の壁の前だけ（通路の口をふさがない）、灯は1部屋に1つ、飾りは階段と宝箱を避け、同じ階なら同じ場所', !d.bad.length && d.per[0] >= 1 && d.per[1] >= 2 && d.lamps > 100, J([d.bad, d.per, d.lamps, d.big.slice(0, 3)]));
+    const f = await p.evaluate(() => {
+      const o = {}; run.floor = 1; startFloor(); camX = player.x; camY = player.y; let made = 0; const org = paintChunk; window.paintChunk = (...a) => { made++; return org(...a); };
+      drawTiles(); o.first = made; o.step = 0; for (let i = 0; i < 60; i++) { const m2 = made; drawTiles(); o.step = Math.max(o.step, made - m2); } const all = made; drawTiles(); o.again = made - all; o.ahead = all - o.first; const near = map.chunks.size; camX += 320; const cnt = window.paintChunk; o.walk = 0; window.paintChunk = (cx, cy, ...a) => { const px = CHUNK * TILE, hw = VW / 2 / ZOOM, hh = VH / 2 / ZOOM; if (cx * px < camX + hw && (cx + 1) * px > camX - hw && cy * px < camY + hh && (cy + 1) * px > camY - hh) o.walk++; return cnt(cx, cy, ...a); }; /* 画面に見えている所だけを数える（見える前に作る分は数えない） */ drawTiles(); window.paintChunk = cnt; camX -= 320; o.key = map.chunkKey; const before = map.chunks; startFloor(); drawTiles(); o.fresh = map.chunks !== before && made > o.first; delete ART.prop_z1; drawTiles(); o.remake = map.chunkKey !== o.key;
+      let used = 0; const di = ctx.drawImage; ctx.drawImage = function (im, ...a) { if (im === ART.tiles_z1) used++; return di.call(this, im, ...a); }; ART.tiles_z1 = document.createElement('canvas'); ART.tiles_z1.width = 320; ART.tiles_z1.height = 40; delete ART.floor_z1; camX = map.start.x; camY = map.start.y; drawTiles(); { const hw = VW / 2 / ZOOM, hh = VH / 2 / ZOOM; let floor = 0; for (let y = Math.ceil((camY - hh) / TILE); y < Math.floor((camY + hh) / TILE); y++) for (let x = Math.ceil((camX - hw) / TILE); x < Math.floor((camX + hw) / TILE); x++) if (!isWallT(x, y)) floor++; o.old = floor > 0 && used > floor; o.tiles = `${used}/${floor}`; } delete ctx.drawImage; window.paintChunk = org; map.t.fill(0); carve(map, 4, 4, 3, 3); o.empty = [emptyChunk(0, 0), emptyChunk(4, 4), emptyChunk(1, 0), emptyChunk(0, 1)].join(); return o;
+    });
+    check('マップ: 一度組み立てた絵は使い回し、まわりの分は1フレームに1枚ずつ先に作り、歩いて見えた時には作らない。階が変わるか絵が増えたら作り直す。床の絵が無ければ前の描き方に戻る', f.first > 0 && f.first <= 24 && f.again === 0 && f.step === 1 && f.ahead > 0 && f.walk === 0 && f.empty === 'false,true,false,false' && f.fresh && f.remake && f.old, J(f));
+    await c.close();
+  }
+
+  // 22. 武器ごとの戦い方: 灯台での選択・短剣の背中・片手剣のはじき返し・戦斧のため・大剣の薙ぎ払い・落ちる武器の偏り
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await openGame(c);
+    const pick = await p.evaluate(() => [...document.querySelectorAll('.arm')].map(b => `${b.querySelector('.nm').firstChild.textContent}${b.getAttribute('aria-pressed') === 'true' ? '*' : ''}`).join());
+    const starts = [];
+    for (let i = 0; i < 4; i++) { await p.locator('.arm').nth(i).click(); starts.push(await p.evaluate(() => { const on = [...document.querySelectorAll('.arm')].filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.querySelector('.nm').firstChild.textContent).join(); startRun(); const w = player.eq.weapon, b = WEAPON_BASES.find(v => v.name === w.kind); const r = `${on} ${w.name} ${Math.abs(w.base.atk - 6 * b.atk) < 1e-9 && (w.base.aspd ?? 0) === b.aspd && (w.base.range ?? 0) === b.range}`; endRun('retreat'); $('btnResBack').click(); return r; })); }
+    await p.reload(); await p.waitForTimeout(300); const kept = await p.evaluate(() => { startRun(); return player.eq.weapon.kind; });
+    await p.evaluate(() => localStorage.setItem(WEAPON_KEY, 'toString')); await p.reload(); await p.waitForTimeout(300); const odd = await p.evaluate(() => { startRun(); return player.eq.weapon.kind; });
+    check('武器: 灯台で4種類から選べて、選んだ武器で始まり、開き直しても覚えている。おかしな記録なら片手剣', pick === '短剣,片手剣*,戦斧,大剣' && J(starts) === J(['短剣', '片手剣', '戦斧', '大剣'].map(k => `${k} 古びた${k} true`)) && kept === '大剣' && odd === '片手剣', J([pick, starts, kept, odd]));
+    const r = await p.evaluate(() => {
+      const o = {}, rand = Math.random, U = update; window.update = () => {};
+      // 部屋の真ん中に立たせ、右を向いて攻撃する。敵は動かさない。乱数は真ん中の値に止める（会心なし・ぶれなし）
+      const scene = (w, foes) => {
+        Math.random = rand; startWeapon = w; startRun(); map.t.fill(0); carve(map, 18, 18, 24, 24); map.rooms = []; map.chests = []; map.stairs = null; delete map.open; delete map.chunks; delete map.dress; delete map.face; flowFrom = -1;
+        player.x = player.y = 30 * TILE; Object.assign(player, { hp: 1000, maxHp: 1000 }); input.mode = 'touch'; input.atk = false; input.vx = input.vy = 0; Math.random = () => 0.5; window.aimAngle = () => 0;
+        enemies = foes.map(([d, a, ang = Math.PI, aggro = true]) => Object.assign(makeEnemy('slime', player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 1), { ang, aggro, spd: 0, hp: 1e6, maxHp: 1e6, touchCd: 1e9 }));
+        return enemies;
+      };
+      const lost = e => +((1e6 - e.hp) / player.stats.atk).toFixed(2), run_ = (n, f) => { for (let i = 0; i < n; i++) { f?.(i); U(1 / 60); } }, org = aimAngle;
+      const hits = (w, sec, foes) => { const es = scene(w, foes); let n = 0; const h = hitEnemy; window.hitEnemy = (...a) => { n++; return h(...a); }; run_(sec * 60, () => { input.atk = true; for (const e of es) { e.kx = e.ky = 0; e.x = player.x + 45; } }); window.hitEnemy = h; input.atk = false; return n; };
+      // 短剣: 正面・背後・気づいていない・疾風で駆け抜けた直後・まっすぐ前だけ
+      { const f = (...a) => { const [e] = scene('短剣', [a]); swing(); return lost(e); }; o.dagger = [f(50, 0), f(50, 0, 0), f(50, 0, Math.PI, false), f(50, 0.9)];
+        const [e] = scene('短剣', [[60, 0]]); player.skills.dash = 1; input.vx = 1; useSkill('dash'); run_(20); input.vx = 0; e.hp = 1e6; player.x = e.x - 50; player.y = e.y; e.ang = Math.PI; swing(); const soon = lost(e); run_(70); e.hp = 1e6; e.ang = Math.PI; player.x = e.x - 50; swing(); o.dashed = [soon, lost(e)]; }
+      // 片手剣: 一息おいた一太刀だけがはじく。連打中・遅れた時・背後から・地面の爆発は、はじけない
+      { const at = (rest, wait, sx, solid) => { const [e] = scene('片手剣', [[45, 0]]); player.restT = rest; swing(); const own = lost(e); run_(wait); const hp = player.hp, got = damagePlayer(100, player.x + sx, player.y, 0.35, solid); run_(2); return [got < 0, hp - player.hp > 1, +(lost(e) - own).toFixed(2)].join(); };
+        o.parry = [at(1, 0, 45), at(1, 6, 45), at(0.2, 0, 45), at(1, 12, 45), at(1, 0, -45), at(1, 0, 45, false)];
+        scene('片手剣', []); player.restT = 1; swing(); circleHazard(player.x + 10, player.y, 60, 0.01, 100); { const hp = player.hp; run_(3); o.blast = hp - player.hp > 1; }
+        const [e] = scene('片手剣', [[200, 0]]); player.restT = 1; swing(); eshots.push({ x: player.x + 12, y: player.y, vx: -200, vy: 0, r: 8, dmg: 50, life: 2, color: '#fff', lift: 0 }); const hp = player.hp; run_(40); o.shot = [player.hp === hp, eshots.length, lost(e)].join();
+        scene('片手剣', [[45, 0]]); input.atk = true; run_(60); let bad = 0; for (let i = 0; i < 90; i++) { if (player.parryT > 0) bad++; U(1 / 60); } input.atk = false; o.mash = bad; run_(40); swing(); o.again = player.parryT > 0;
+        scene('大剣', [[45, 0]]); player.restT = 1; swing(); o.others = damagePlayer(100, player.x + 45, player.y) > 0; }
+      // 戦斧: 押しているあいだは攻撃せず、離すと叩きつける。ためるほど広く・強く・遠くへ
+      { const slamAfter = n => { const es = scene('戦斧', [[60, 0], [115, 0], [60, Math.PI / 2], [60, Math.PI]]); player.atkCd = 0; input.atk = true; run_(n); const before = es.map(lost).join(), frame = playerFrame(player).n; input.atk = false; run_(1); const dmg = es.map(lost), x0 = es[0].x; run_(20); return { before, dmg, push: Math.round(es[0].x - x0), frame, cd: player.atkCd > 0 }; };
+        const full = slamAfter(60), tap = slamAfter(3); o.axe = [full.before, full.dmg.join(), full.frame === POSE.windup, full.cd].join(' '); o.tap = [tap.dmg.map(v => v > 0 && v < 1 ? '弱' : v).join(), full.push > tap.push * 1.8].join(' ');
+        scene('戦斧', [[60, 0]]); input.atk = true; run_(200); o.hold = [lost(enemies[0]), player.chargeT === chargeTime()].join(); player.eq.weapon = { ...player.eq.weapon, kind: '大剣' }; input.atk = false; run_(1); o.swap = [player.chargeT, lost(enemies[0])].join();
+        scene('戦斧', []); const box = { x: player.x + 60, y: player.y, open: false }; map.chests = [box]; slam(1); o.box = box.open; }
+      // 大剣: 前の広い範囲を1回で斬る。片手剣は前だけ
+      { const f = w => { const es = scene(w, [[60, 0], [60, 1.2], [60, -1.2], [60, Math.PI]]); swing(); return es.map(lost).join(); }; o.sweep = [f('大剣'), f('片手剣')]; }
+      o.speed = ['短剣', '片手剣', '大剣'].map(w => hits(w, 6, [[45, 0]])).join();
+      { const es = scene('大剣', []); input.vx = 1; swing(); const x = player.x; run_(6); const slow = player.x - x; player.swingT = 0; const y = player.x; run_(6); o.slow = +(slow / (player.x - y)).toFixed(2); input.vx = 0; }
+      // 壁ごしには、どの武器も当たらない
+      o.wall = ['短剣', '片手剣', '戦斧', '大剣'].map(w => { const [e] = scene(w, [[58, 0]]); const tx = Math.floor((player.x + 30) / TILE); for (let y = 0; y < map.H; y++) map.t[y * map.W + tx] = 0; player.x = tx * TILE - 15; e.x = (tx + 1) * TILE + 15; swing(); return lost(e); }).join();
+      Math.random = rand; window.aimAngle = org;
+      // 拾う武器は、今の種類が出やすい。種類が変わったら、使い方を知らせる
+      startWeapon = '戦斧'; startRun(); let n = 0, own = 0; const kinds = new Set(); for (let i = 0; i < 4000; i++) { const it = makeItem(5, 0, 'weapon'); n++; kinds.add(it.kind); if (it.kind === '戦斧') own++; } o.drop = [+(own / n).toFixed(2), kinds.size];
+      const tips = () => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent.slice(0, 3).trim()).join(); $('toasts').textContent = ''; U(1 / 60); U(1 / 60); o.tip = [tips()]; const gs = makeItem(5, 0, 'weapon', 'normal'); gs.kind = '大剣'; player.bag = [gs]; openBag(); document.querySelector('#cells .cell').click();
+      o.bag = [document.querySelector('#detail .way').textContent === `${STYLES.大剣.name}：${STYLES.大剣.text}`, document.querySelector('#detail .cmp').textContent.endsWith('戦い方が変わる')]; gs.kind = '戦斧'; renderBag(); o.bag.push(document.querySelector('#detail .cmp').textContent.includes('戦い方')); gs.kind = '大剣'; renderBag();
+      document.querySelector('#detail .btn').click(); closeBag(); $('toasts').textContent = ''; U(1 / 60); o.tip.push(tips());
+      o.table = Object.entries(STYLES).map(([k, v]) => `${k} ${v.mul}/${v.rate}/${v.range}/${v.arc}`).join() + ` 背${STYLES.短剣.back} 弾${STYLES.片手剣.parry}/${STYLES.片手剣.rest}/${STYLES.片手剣.counter} 溜${STYLES.戦斧.charge}`;
+      // 4種類とも、描いても止まらない
+      o.draw = ['短剣', '片手剣', '戦斧', '大剣'].map(w => { scene(w, [[45, 0], [45, 1, 0]]); Math.random = rand; try { input.atk = true; for (let i = 0; i < 90; i++) { U(1 / 60); render(i * 16, 1 / 60); if (i === 60) input.atk = false; } return 'ok'; } catch (e) { return String(e); } }).join(); Math.random = rand; window.aimAngle = org;
+      return o;
+    });
+    check('武器: 強さの表は、自動プレイでそろえた値のまま（変えるときは測り直す）', r.table === '短剣 0.7/1.45/70/0.6,片手剣 1/1/70/1.15,戦斧 2.4/0.9/88/0,大剣 1.5/0.6/80/2.7 背2 弾0.14/0.25/1.4 溜0.7', r.table);
+    check('武器: 短剣は、背後と、気づいていない敵に2倍。まっすぐ前にだけ届く', J(r.dagger) === '[0.7,1.4,1.4,0]', J(r.dagger));
+    check('武器: 短剣は、疾風で駆け抜けた敵にも1秒だけ2倍', J(r.dashed) === '[1.4,0.7]', J(r.dashed));
+    check('武器: 片手剣は、一息おいた一太刀で攻撃を受けると、無傷で反撃する。連打中・遅れた時・背後から・地面の爆発は、はじけない', J(r.parry) === J(['true,false,1.4', 'true,false,1.4', 'false,true,0', 'false,true,0', 'false,true,0', 'false,true,0']) && r.blast && r.mash === 0 && r.again && r.others, J([r.parry, r.blast, r.mash, r.again, r.others]));
+    check('武器: 片手剣は、弾を撃った敵の方へはじき返す', /^true,0,1\.4$/.test(r.shot), r.shot);
+    check('武器: 戦斧は、押しているあいだはためて、離すと周りの敵をまとめて叩く', r.axe === '0,0,0,0 2.4,2.4,2.4,2.4 true true' && r.hold === '0,true' && r.box, J([r.axe, r.hold, r.box]));
+    check('武器: 戦斧は、すぐ離すと弱く狭い。途中で武器を替えると、ためた分は消える', r.tap === '弱,0,弱,0 true' && r.swap === '0,0', J([r.tap, r.swap]));
+    check('武器: 大剣は、前の広い範囲を1回で斬る。振っているあいだは足が遅い', J(r.sweep) === '["1.5,1.5,1.5,0","1,0,0,0"]' && r.slow === 0.6, J([r.sweep, r.slow]));
+    check('武器: 振る速さは、短剣＞片手剣＞大剣（6秒に当たる回数）', r.speed === '23,13,8', r.speed);
+    check('武器: どの武器も、壁ごしには当たらない', r.wall === '0,0,0,0', r.wall);
+    check('武器: 拾う武器の約6割は今の種類で、ほかの3種類も出る', Math.abs(r.drop[0] - 0.625) < 0.04 && r.drop[1] === 4, J(r.drop));
+    check('武器: 種類が変わったら使い方を知らせ、バッグに戦い方を書く', J(r.tip) === '["戦斧","大剣"]' && J(r.bag) === '[true,true,false]', J([r.tip, r.bag]));
+    check('武器: 4種類とも、描いても止まらない', r.draw === 'ok,ok,ok,ok', r.draw);
+    await c.close();
+    const fit = [];
+    for (const [width, height] of [[1280, 720], [844, 390], [390, 844], [360, 640]]) {
+      const cb = await browser.newContext({ viewport: { width, height } }), b = await openGame(cb);
+      fit.push(await b.evaluate(() => { const bad = []; for (const v of document.querySelectorAll('.arm')) { v.click(); }
+        for (const v of document.querySelectorAll('.arm')) { const q = v.getBoundingClientRect(); if (q.height < 44 || q.right > innerWidth || v.scrollWidth > v.clientWidth + 4 || v.scrollHeight > v.clientHeight + 4) bad.push(v.textContent.slice(0, 5)); if (!v.querySelector('.d').offsetHeight && !document.querySelector('.armnote').offsetHeight) bad.push('説明が無い'); }
+        if (document.documentElement.scrollWidth > innerWidth) bad.push('横にはみ出す'); return bad.join() || 'ok'; }));
+      await cb.close();
+    }
+    check('武器: 灯台の選ぶ欄は、PC・スマホ横・スマホ縦のどれでも、はみ出さず、説明が読める', fit.every(v => v === 'ok'), J(fit));
+  }
+
+  // 23. スキル9種: 3つまで持てる枠・カードの出方・変化の2択・新しい6種と、足した変化の効き目
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await openGame(c);
+    const k = await p.evaluate(() => {
+      const o = {}; window.__up = update; window.update = () => {}; startRun(); const none = () => { player.skills = perSkill(); player.evo = perSkill(); player.slots = [null, null, null]; };
+      // 空いている枠の数だけ、新しいスキルが出る。埋まったら、もう出ない
+      const seen = new Set(); o.fresh = [[], ['bolt'], ['bolt', 'vow'], ['bolt', 'vow', 'orbit']].map(have => { const n = new Set(); for (let i = 0; i < 150; i++) { none(); for (const v of have) player.skills[v] = 1; run.pendingLv = 1; openLevelUp(); const f = cardOpts.filter(v => v.type === 'skill' && !player.skills[v.k]).map(v => v.k); f.forEach(v => seen.add(v)); n.add(f.length + (new Set(f).size === f.length && cardOpts.length === 3 ? '' : '×')); } return [...n].join(); }).join(' '); o.seen = seen.size;
+      // 変化は2つが隣に並び、選んだ方だけになって、もう出ない
+      none(); player.skills.orbit = 3; run.pendingLv = 1; openLevelUp(); o.pair = cardOpts.slice(0, 2).map(v => `${v.type}${v.k}${v.n}`).join(); o.names = [...document.querySelectorAll('.card.evo .n')].map(v => v.textContent).join() === EVOLVE.orbit.map(v => v.name).join(); chooseCard(1); o.chose = player.evo.orbit; let again = 0; for (let i = 0; i < 100; i++) { run.pendingLv = 1; openLevelUp(); if (cardOpts.some(v => v.type === 'evo')) again++; } o.again = again;
+      // 枠: 決まった枠が空いていればそこへ、ふさがっていれば空きへ。札に書いたキーと同じ枠に入る
+      show('levelup', false); state = 'play'; none(); for (const v of ['bind', 'whirl', 'orbit']) { player.skills[v] = 1; syncSlots(); } o.slots = player.slots.join(); let bad = 0;
+      for (let i = 0; i < 60; i++) { none(); for (let j = 0; j < 3; j++) { run.pendingLv = 1; openLevelUp(); const n = cardOpts.findIndex(v => v.type === 'skill' && !player.skills[v.k]), key = document.querySelectorAll('.card')[n].querySelector('.hot').textContent, name = cardOpts[n].k; chooseCard(n); if (key !== `${SLOT_KEYS[player.slots.indexOf(name)]} キーで使う` && input.mode !== 'touch') bad++; } if (new Set(player.slots).size !== 3 || player.slots.includes(null)) bad++; } o.bad = bad;
+      // 使えないスキル専用の特殊効果は、枠が埋まったら出ない
+      const sp = have => { none(); for (const v of have) player.skills[v] = 1; const s = new Set(); for (let i = 0; i < 400; i++) s.add(makeItem(5, 0, null, 'legend').special); return s; }; o.special = [sp([]).size, sp(['bolt', 'vow', 'orbit']).size, sp(['bolt', 'vow', 'orbit']).has('volley')].join();
+      show('levelup', false); state = 'play'; none(); Object.assign(player.skills, { bind: 1, shield: 2, thunder: 1 }); updateHud(true); o.hud = [...document.querySelectorAll('#skillbar .sk')].map(v => `${v.querySelector('.nm').textContent}${v.querySelector('.rk')?.textContent ?? ''}`).join(); o.tb = [...document.querySelectorAll('#tbtns .tb')].map(v => v.textContent.trim()).join();
+      openBag(); o.bag = document.querySelector('#statList .sks').textContent; closeBag(); window.__used = []; const u = useSkill; window.useSkill = q => { __used.push(q); }; window.update = () => { while (input.queue.length) { const q = input.queue.shift(); window.useSkill(typeof q === 'number' ? syncSlots()[q] : q); } }; window.__u0 = u; return o;
+    });
+    for (const key of ['KeyQ', 'Space', 'KeyE', 'ShiftLeft']) await p.keyboard.press(key); await p.mouse.click(640, 300, { button: 'right' }); await p.waitForTimeout(80); const used = await p.evaluate(() => { const v = __used.join(); window.useSkill = __u0; window.update = __up; return v; });
+    check('スキル: 空いている枠の数だけ新しいスキルの札が出て、3つ持ったら出ない。9種とも出る', k.fresh === '3 2 1 0' && k.seen === 9, J([k.fresh, k.seen]));
+    check('スキル: 変化は2つが隣に並び、選べるのは1つだけ', k.pair === 'evoorbit1,evoorbit2' && k.names && k.chose === 2 && k.again === 0, J([k.pair, k.names, k.chose, k.again]));
+    check('スキル: 覚えたスキルは空いている枠に入り、札に書いたキーで使える', k.slots === 'bind,whirl,orbit' && k.bad === 0 && used === 'bind,shield,thunder,shield,thunder', J([k.slots, k.bad, used]));
+    check('スキル: ボタンとバッグに、持っているスキルが出る', k.hud === '攻撃,影縫いLv1,灯の盾Lv2,落雷Lv1' && k.tb === '攻撃,影縫,灯盾,落雷' && k.bag === 'スキル：影縫い Lv1、灯の盾 Lv2、落雷 Lv1', J([k.hud, k.tb, k.bag]));
+    check('スキル: 持っていないスキル専用の特殊効果は、枠が埋まったら落ちない', k.special === '6,4,true', k.special);
+    const r = await p.evaluate(() => {
+      const o = {}, U = update, rand = Math.random; window.update = () => {}; window.aimAngle = () => 0;
+      // 部屋の真ん中で右を向く。敵は動かさず、会心もぶれもなし。倍率は「攻撃力の何倍か」で返す
+      const scene = (skill, lv, evo, foes) => {
+        Math.random = rand; startWeapon = '片手剣'; startRun(); map.t.fill(0); carve(map, 14, 14, 32, 32); map.rooms = []; map.chests = []; map.stairs = null; for (const q of ['open', 'chunkKey', 'dress', 'face']) delete map[q]; flowFrom = -1;
+        Object.assign(player, { x: 30 * TILE, y: 30 * TILE, hp: 1000, maxHp: 1000, face: 0 }); player.skills[skill] = lv; player.evo[skill] = evo; input.mode = 'touch'; input.atk = false; input.vx = input.vy = 0; Math.random = () => 0.5;
+        enemies = foes.map(([d, a, more]) => Object.assign(makeEnemy('slime', player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 1), { ang: Math.PI, aggro: true, spd: 0, hp: 1e6, maxHp: 1e6, touchCd: 1e9 }, more)); return enemies;
+      };
+      const lost = e => +((1e6 - e.hp) / player.stats.atk).toFixed(2), tick = (sec, f) => { for (let i = 0; i < Math.round(sec * 60); i++) { for (const e of enemies) e.kx = e.ky = 0; f?.(i); U(1 / 60); } }, M = (k, lv) => +SKILLS[k].mult(lv).toFixed(2), eq = (a, b) => Math.abs(a - b) < 0.03;
+      const hits = es => { const n = es.map(() => 0), h = hitEnemy; window.hitEnemy = (e, ...a) => { const i = es.indexOf(e); if (i >= 0) n[i]++; return h(e, ...a); }; return { n, end: () => { window.hitEnemy = h; return n.join(); } }; };
+      const wallAt = x => { const tx = Math.floor((player.x + x) / TILE); for (let y = 0; y < map.H; y++) map.t[y * map.W + tx] = 0; };
+      // 落雷
+      { const m = M('thunder', 1), f = (evo, foes, sec) => { const es = scene('thunder', 1, evo, foes), h = hits(es); useSkill('thunder'); tick(sec); return h.end(); };
+        const one = f(0, [[80, 0]], 1), three = f(0, [[80, 0], [120, 1], [160, 2], [200, 3]], 1), cloud = f(1, [[80, 0]], 4), far = f(0, [[340, 0]], 1); const [e] = scene('thunder', 1, 0, [[80, 0]]); useSkill('thunder'); tick(1); const dmg = eq(lost(e), m * 3);
+        scene('thunder', 1, 0, []); useSkill('thunder'); const free = player.cds.thunder; const [w] = scene('thunder', 1, 0, [[100, 0]]); wallAt(50); useSkill('thunder'); tick(0.6); const [s] = scene('thunder', 1, 2, [[80, 0]]); useSkill('thunder'); tick(0.05); o.thunder = [one, three, cloud, far, dmg, free, lost(w), s.stunT > 0.8].join(' '); }
+      // 火の輪: 6秒・1体に0.5秒に1回・離れた敵には届かない・はぜる輪・二重の輪
+      { const f = (evo, d) => { const [e] = scene('orbit', 1, evo, [[d, 0]]), h = hits([e]); useSkill('orbit'); tick(6.5); const n = +h.end(); return [n, player.orb === null]; }; const near = f(0, 50), out = f(0, 100), two = f(2, 100), ring = evo => { const es = scene('orbit', 1, evo, [0, 1, 2, 3, 4, 5, 6, 7].map(i => [130, i * TAU / 8])); useSkill('orbit'); tick(6.6); return es.filter(e => lost(e) > 0).length; }; o.orbit = [near[0] >= 9 && near[0] <= 12, near[1], out[0], two[0] >= 6, ring(0) === 0 && ring(1) >= 3].join(); }
+      // 置き灯籠: 離れても撃ち続ける・8秒で消える・1つだけ・ついてくる・癒やす
+      { const [e] = scene('lantern', 1, 0, [[120, 0]]), h = hits([e]); useSkill('lantern'); const L = hazards.find(v => v.k === 'lantern'), x0 = L.x; player.x -= 300; tick(7.9); const n = +h.end(), stay = L.x === x0, dmg = eq(lost(e), n * M('lantern', 1)); tick(0.3); const gone = !hazards.some(v => v.k === 'lantern'); player.cds.lantern = 0; useSkill('lantern'); player.cds.lantern = 0; useSkill('lantern'); tick(0.02); const single = hazards.filter(v => v.k === 'lantern').length;
+        scene('lantern', 1, 1, []); useSkill('lantern'); player.x -= 200; tick(2); const follow = Math.abs(hazards[0].x - player.x) < 50; const heal = d => { scene('lantern', 1, 2, []); useSkill('lantern'); player.x -= d; player.hp = 500; tick(4.1); return Math.round(player.hp - 500); }; const [w] = scene('lantern', 1, 0, [[120, 0]]); wallAt(60); useSkill('lantern'); let waste = 0; tick(2, () => { waste += pshots.length; });
+        o.lantern = [n >= 10 && n <= 12, stay, dmg, gone, single, follow, heal(0), heal(200), lost(w), waste].join(); }
+      // 影縫い: 前だけ・動かない・構えが消える・主は止まらず2.5倍・裂ける影・広がる影
+      { const m = M('bind', 1), es = scene('bind', 1, 0, [[100, 0, { spd: 80 }], [100, Math.PI, { spd: 80 }], [90, 0.4, { boss: true, state: 'none' }]]), tel = { cancelled: false }; es[0].telegraph = tel; es[0].state = 'wind'; useSkill('bind'); const d0 = es.map(lost); tick(1.9); const moved = es.map(e => Math.round(Math.hypot(e.x - player.x, e.y - player.y))), held = es[0].stunT > 0; tick(0.4); const free = es[0].stunT <= 0;
+        const t = scene('bind', 1, 1, [[60, 0]]); useSkill('bind'); const b0 = lost(t[0]); hitEnemy(t[0], 1); const torn = lost(t[0]) - b0; tick(4.1); const b1 = lost(t[0]); hitEnemy(t[0], 1); const later = lost(t[0]) - b1; const w = scene('bind', 1, 2, [[100, Math.PI]]); useSkill('bind');
+        const g = scene('bind', 1, 0, [[60, 0]]); player.eq.weapon.kind = '短剣'; const back0 = backOpen(g[0]); useSkill('bind'); const back1 = backOpen(g[0]);
+        o.bind = [eq(d0[0], m), d0[1], eq(d0[2], m * 2.5), es[2].stunT, tel.cancelled, moved[0] === 100, moved[1] < 60, held, free, torn.toFixed(2), later.toFixed(2), lost(w[0]) > 0 && w[0].stunT > 0, back0, back1].join(); }
+      // 灯の盾: 決まった量まで代わりに受ける・5秒・はぜる盾・軽い盾・受けきれば痺れない
+      { const g = SKILLS.shield.guard(1) * 1000, hurt = v => { player.iframes = 0; const h = player.hp; const r2 = damagePlayer(v * (100 + player.stats.def * 1.6) / 100, player.x + 30, player.y); return [Math.round(h - player.hp), r2 > 0]; };
+        scene('shield', 1, 0, []); useSkill('shield'); const a = hurt(g * 0.6), b = hurt(g * 0.6); tick(0.05); const broke = player.shieldT; scene('shield', 1, 0, []); useSkill('shield'); tick(4.9); const on = player.shieldT > 0; tick(0.2); const off = player.shieldT;
+        const e = scene('shield', 1, 1, [[90, 0]]); useSkill('shield'); tick(4.8); const before = lost(e[0]); tick(0.4); const s2 = scene('shield', 1, 2, []); const v0 = aspdNow(); useSkill('shield'); const fast = +(aspdNow() / v0).toFixed(2);
+        o.shield = [a.join(), Math.abs(b[0] - g * 0.2) <= 2, b[1], broke, on, off, before, eq(lost(e[0]), 1.8), fast].join(' '); }
+      // 血の誓い: HPを捧げる・6秒・渇き・背水・倒れない
+      { const pw = 1 + SKILLS.vow.power(1), hit = () => { const e = enemies[0], b = lost(e); hitEnemy(e, 1); return +(lost(e) - b).toFixed(2); }; scene('vow', 1, 0, [[60, 0]]); const base = hit(); useSkill('vow'); const hp = Math.round(player.hp), on = hit(); tick(5.9); const still = hit(); tick(0.2); const off = hit();
+        scene('vow', 1, 1, [[60, 0]]); useSkill('vow'); tick(3); const t0 = player.vowT; killEnemy(makeEnemy('slime', player.x, player.y, 1)); const add = +(player.vowT - t0).toFixed(2); for (let i = 0; i < 9; i++) killEnemy(makeEnemy('slime', player.x, player.y, 1)); const cap = player.vowT; scene('vow', 1, 2, [[60, 0]]); useSkill('vow'); const hi = hit(); player.hp = 400; const low = hit(); player.hp = 0.5; player.cds.vow = 0; useSkill('vow');
+        o.vow = [base, hp, eq(on, pw), eq(still, pw), off, add, cap, eq(hi, pw), eq(low, 2 * pw - 1), player.hp > 0].join(); }
+      // 足した変化: 舞い続ける刃・二段駆け・貫く灯
+      { const f = evo => { const es = scene('whirl', 1, evo, [[60, 0]]), h = hits(es); useSkill('whirl'); tick(2.5); return h.end(); }; o.blade = [f(0), f(2)].join(); }
+      { const f = evo => { scene('dash', 1, evo, []); useSkill('dash'); tick(0.3); const x = player.x; useSkill('dash'); tick(0.3); const second = player.x - x > 100; const cd = player.cds.dash; useSkill('dash'); const x2 = player.x; tick(0.3); return [second, cd > 3, player.x - x2 > 100].join(); }; const a = f(0), b = f(2); scene('dash', 1, 2, []); useSkill('dash'); tick(1.9); const wait = player.cds.dash; tick(0.3); o.dash = [a, b, wait, player.cds.dash > 2 && player.cds.dash < 2.5].join(' '); }
+      { const f = evo => { const es = scene('bolt', 1, evo, [[80, 0], [250, 0], [420, 0]]); useSkill('bolt'); tick(1.4); return es.map(e => lost(e) > 0).join(); }; o.bolt = [f(0), f(2)].join(' '); }
+      // 階を移ると、置いた物や落ちかけの雷は残らない。9種×変化を使いながら描いても止まらない
+      scene('thunder', 1, 1, [[80, 0]]); useSkill('thunder'); Math.random = rand; run.floor = 2; startFloor(); o.floor = player.strikes.length + hazards.length;
+      o.draw = Object.keys(SKILLS).flatMap(k => [0, 1, 2].map(ev => { try { scene(k, 3, ev, [[60, 0], [70, 2], [90, 4, { boss: true, state: 'none', r: 40 }]]); Math.random = rand; useSkill(k); tick(9, i => { if (i % 6 === 0) render(i * 16, 1 / 60); if (i % 200 === 199) { player.cds[k] = 0; useSkill(k); } }); return ''; } catch (e) { return k + ev + e; } })).join('');
+      Math.random = rand; o.table = Object.entries(SKILLS).map(([k, s]) => `${k} ${s.cd(1)}-${+s.cd(5).toFixed(1)} ${['mult', 'guard', 'power'].filter(q => s[q]).map(q => `${+s[q](1).toFixed(2)}-${+s[q](5).toFixed(2)}`)}`).join();
+      return o;
+    });
+    check('スキル: 強さの表は、自動プレイでそろえた値のまま（変えるときは測り直す）', r.table === 'whirl 7-5 1.5-2.7,dash 4.5-2.9 1.3-2.7,bolt 2.8-2 1.3-2.5,thunder 8-6 1.35-2.43,orbit 11-8.6 0.56-1.04,lantern 12-9.2 0.56-1.04,bind 9-7 1-1.8,shield 12-9.2 0.22-0.38,vow 14-11.2 0.5-0.82', r.table);
+    check('スキル: 落雷は近い敵へ3本。1体なら3本とも当たり、いなければ使わない。壁ごしには落ちない。雷雲で+3本、痺れる雷で止まる', r.thunder === '3 1,1,1,0 6 0 true 0 0 true', r.thunder);
+    check('スキル: 火の輪は6秒回り、1体に0.5秒に1回まで。はぜる輪は外へ飛び、二重の輪は外側にも当たる', r.orbit === 'true,true,0,true,true', r.orbit);
+    check('スキル: 置き灯籠は、離れても8秒撃つ。1つだけ。壁ごしには撃たない。連れ灯籠はついてきて、癒やしの灯籠はそばで回復する', r.lantern === 'true,true,true,true,1,true,48,0,0,0', r.lantern);
+    check('スキル: 影縫いは前の敵を止めて構えを消す。主は止まらず2.5倍。裂ける影・広がる影・短剣の背中', r.bind === 'true,0,true,0,true,true,true,true,true,1.35,1.00,true,false,true', r.bind);
+    check('スキル: 灯の盾は、決まった量まで代わりに受けて5秒で消える。はぜる盾は爆発し、軽い盾は25%速い', r.shield === '0,false true true 0 true 0 0 true 1.25', r.shield);
+    check('スキル: 血の誓いは、HPを捧げて6秒間強くなる。渇きは倒すと延び（上限あり）、背水はHP半分以下で2倍。自分では倒れない', r.vow === '1,920,true,true,1,1,8,true,true,true', r.vow);
+    check('スキル: 舞い続ける刃は5回多く斬り、二段駆けは続けて2回、貫く灯は後ろの敵にも当たる', r.blade === '1,6' && r.dash === 'false,true,false true,true,false 0 true' && r.bolt === 'true,false,false true,true,true', J([r.blade, r.dash, r.bolt]));
+    check('スキル: 階を移ると残らない。9種と変化のどれを使って描いても止まらない', r.floor === 0 && r.draw === '', J([r.floor, r.draw]));
+    await c.close();
+    // 9種×（習得・Lv5・2つの変化）の札と、ボタンの字が、どの画面の大きさでもはみ出さない
+    const fit23 = [];
+    for (const [width, height] of [[1280, 720], [844, 390], [390, 844], [360, 640]]) {
+      const cb = await browser.newContext({ viewport: { width, height } }), b = await openGame(cb);
+      fit23.push(await b.evaluate(() => { startRun(); window.update = () => {}; input.mode = innerWidth < 900 ? 'touch' : 'mouse'; applyInputMode(); const bad = new Set(), over = (v, f) => { const a = v.getBoundingClientRect(), q = f.getBoundingClientRect(); return a.left < q.left - 0.5 || a.right > q.right + 0.5 || a.top < q.top - 0.5 || a.bottom > q.bottom + 0.5; };
+        const cards = (skills, want) => { player.skills = { ...perSkill(), ...skills }; player.evo = perSkill(); player.slots = [null, null, null]; for (let i = 0; i < 400; i++) { run.pendingLv = 1; openLevelUp(); if (cardOpts.some(want)) break; } if (!cardOpts.some(want)) bad.add('札が出ない'); for (const v of document.querySelectorAll('.card')) for (const e of v.querySelectorAll('.ic,.k,.n,.d,.hot')) if (over(e, v) || e.scrollWidth > e.clientWidth + 1) bad.add(e.textContent.slice(0, 12)); if (document.documentElement.scrollWidth > innerWidth) bad.add('横にはみ出す'); };
+        for (const k of Object.keys(SKILLS)) { cards({}, o => o.k === k); cards({ [k]: 4, ...Object.fromEntries(Object.keys(SKILLS).filter(v => v !== k).slice(0, 2).map(v => [v, 1])) }, o => o.type === 'evo' && o.k === k); player.evo[k] = 1; for (let i = 0; i < 400; i++) { openLevelUp(); if (cardOpts.some(o => o.k === k)) break; } for (const v of document.querySelectorAll('.card')) for (const e of v.children) if (over(e, v)) bad.add(k + 'Lv5');
+          show('levelup', false); state = 'play'; player.skills = { ...perSkill(), [k]: 5 }; player.evo[k] = 1; player.slots = [k, null, null]; updateHud(true); for (const v of document.querySelectorAll(input.mode === 'touch' ? '.tb[data-slot="0"]' : '.sk[data-slot="0"]')) for (const e of v.querySelectorAll('.nm,.rk,.ic')) if (over(e, v) || !v.offsetWidth) bad.add('ボタン ' + k + e.className); }
+        return [...bad].join() || 'ok'; }));
+      await cb.close();
+    }
+    check('スキル: 9種の札とボタンの字が、PC・スマホ横・スマホ縦のどれでも、はみ出さない', fit23.every(v => v === 'ok'), J(fit23));
+  }
+
+  // 24. 次の階への道: 3本の出方・主の階は一本道・道ごとの敵と宝箱・泉と鍛冶台と祭壇・画面に収まるか
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await openGame(c);
+    const r = await p.evaluate(() => {
+      const o = {}, rand = Math.random, U = update, J_ = v => JSON.stringify(v); window.update = () => {}; startRun(); input.mode = 'mouse'; applyInputMode();
+      const go = (f, road) => { run.floor = f; startFloor(road); run.pendingLv = 0; }, avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+      o.table = Object.entries(ROADS).map(([k, v]) => [k, v.foes ?? 1, v.elite ?? 0, v.none ? '無' : v.chests ?? 0, v.shard ?? 1, v.dim ?? 1, v.dry ? '薬無' : '', v.spot ?? '', v.rare ? '稀' : ''].join('/')).join() + ` ${SPRING_HEAL} ${ALTAR_COST} ${FORGE_STEP} ${FORGE_GUARDS} ${FORGE_SKILL} ${FORGE_SKILL_MAX}`;
+      // 3本の出方。1本目は落ち着いた道、あとの2本は危ない道。今の道と同じ危ない道・続けての泉は出ない。同じ階段では、開き直しても変わらない
+      const seen = new Set(); let bad = 0; for (const last of Object.keys(ROADS)) for (let i = 0; i < 150; i++) { map.road = last; const a = rollRoads(); a.forEach(k => seen.add(k)); if (a.length !== 3 || new Set(a).size !== 3 || !ROADS[a[0]].calm || ROADS[a[1]].calm || ROADS[a[2]].calm || last !== 'plain' && a.includes(last)) bad++; } o.roll = `${bad} ${seen.size}`;
+      { map.road = 'plain'; const n = {}; for (let i = 0; i < 6000; i++) for (const k of rollRoads().slice(1)) n[k] = (n[k] || 0) + 1 / 6000; o.rare = Object.entries(n).every(([k, v]) => Math.abs(v - (k === 'forge' ? 0.2 : 0.45)) < 0.03) && Object.keys(n).length === 5; }
+      go(6, 'plain'); player.x = map.stairs.x; player.y = map.stairs.y; onStairs = true; const three = []; for (let i = 0; i < 12; i++) { takeStairs(); three.push(map.roads.join()); closeRoads(); } o.same = new Set(three).size; go(7, 'plain'); o.fresh = map.roads === undefined;
+      // 主の階へは選ばずに下りる。主の階からは、また選べる
+      const at = f => { go(f, 'plain'); if (map.boss) map.stairs = { x: player.x, y: player.y }; player.x = map.stairs.x; player.y = map.stairs.y; onStairs = true; updateHud(true); const t = $('stairsBtn').textContent; takeStairs(); const v = `${t} ${state} ${run.floor} ${map.road} ${$('rdSub').textContent}`; closeRoads(); return v; }; o.boss = [at(4), at(5), at(8)];
+      // 道ごとの、敵の数・精鋭の割合・宝箱の数（地下12階を40回ずつ）と、置いてある物の場所
+      o.mix = {}; let far = 0; for (const k of Object.keys(ROADS)) { const n = [], el = [], ch = [], guard = []; for (let i = 0; i < 40; i++) { go(12, k); n.push(enemies.length); el.push(enemies.filter(e => e.elite).length / enemies.length); ch.push(map.chests.length); const s = map.spot;
+          if (!!s !== !!ROADS[k].spot || s && s.k !== ROADS[k].spot) far++; if (s) { guard.push(enemies.filter(e => e.elite && dist2(e, s) < 90 ** 2).length); const T = v => Math.floor(v / TILE); if (map.dist[T(s.y) * map.W + T(s.x)] < 10 || isWallP(s.x - 24, s.y - 24) || isWallP(s.x + 24, s.y + 24) || dist2(s, map.stairs) < 160 ** 2 || dist2(s, map.start) < 160 ** 2 || map.chests.some(c => dist2(c, s) < 80 ** 2)) far++; } if (enemies.some(e => isWallP(e.x, e.y))) far++; }
+        o.mix[k] = `${avg(n)} ${avg(el) > 0.27 ? '多' : avg(el) > 0.22 ? '中' : '普'} ${Math.min(...ch)}-${Math.max(...ch)}${k === 'forge' ? ' ' + Math.min(...guard) : ''}`; } o.far = far;
+      go(10, 'vault'); o.vaultBoss = map.chests.length + enemies.length;
+      // 宝物庫では回復薬が出ない。灯の届かない道では、欠片が2倍・灯が短い・気づかれにくい
+      const potion = k => { go(12, k); drops = []; for (let i = 0; i < 20; i++) dropPotion(0, 0); return drops.length; }; o.dry = [potion('plain'), potion('vault')].join();
+      const dark = k => { go(12, k); Math.random = () => 0.5; const e = makeEnemy('leech', 0, 0, 12, true); e.hp = 0; const s0 = run.shards; killEnemy(e); const got = run.shards - s0; run.pendingLv = 0; Math.random = rand;
+        map.t.fill(0); carve(map, 18, 18, 24, 24); flowFrom = -1; player.x = player.y = 30 * TILE; player.darkness = 0; const l0 = lightRadius() / player.stats.light; player.darkness = 1; const l1 = lightRadius() / player.stats.light; player.darkness = 0; const see = d => { const q = makeEnemy('leech', player.x + d, player.y, 12); q.spd = 0; q.cd = 99; enemies = [q]; updateFlow(); updateEnemies(1 / 60); return q.aggro; }; return [got, l0.toFixed(2), l1.toFixed(2), see(150), see(250)].join(); }; o.dark = [dark('plain'), dark('dark')];
+      // 置いてある物は、そばにいるときだけ使える
+      const by = (k, far = 0) => { go(7, k); const s = map.spot; player.x = s.x + far; player.y = s.y + 40; enemies = []; onStairs = false; $('toasts').textContent = ''; return s; }, M = player.maxHp, near = v => Math.abs(v) < 0.51;
+      const gone = () => map.spot === null && fx.filter(f => f.k === 'gone').length === 1 && !nearSpot(); // 使い終わったら消える
+      { let s = by('rest', 80); player.hp = 10; useSpot(); o.spring = [near(player.hp - 10)]; s = by('rest'); player.hp = M; useSpot(); o.spring.push(map.spot === s); player.hp = 10; useSpot(); o.spring.push(near(player.hp - 10 - M * 0.5), gone()); useSpot(); o.spring.push(near(player.hp - 10 - M * 0.5)); s = by('rest'); player.hp = M * 0.8; useSpot(); o.spring.push(player.hp === M); o.spring = o.spring.join(); }
+      { let s = by('altar'); player.hp = altarCost(); useSpot(); o.altar = [map.spot === s, run.pendingLv, player.hp === altarCost()]; player.hp = M; updateHud(true); const t = $('spotBtn').textContent; useSpot(); o.altar.push(t === `祭壇に捧げる　HP −${fmt(altarCost())}（F）`, near(M - player.hp - M * 0.5), gone(), run.pendingLv); useSpot(); o.altar.push(run.pendingLv);
+        const lv = player.lv; U(1 / 60); o.altar.push(state, $('luTitle').textContent, cardOpts.length); chooseCard(0); o.altar.push(state, player.lv === lv, run.gift);
+        s = by('altar'); player.hp = M; player.lv++; run.pendingLv = 1; useSpot(); U(1 / 60); const a = $('luTitle').textContent; chooseCard(0); o.altar.push(a, $('luTitle').textContent === `レベル ${player.lv}`); chooseCard(0); o.altar = o.altar.join(); }
+      // 鍛冶台: 鍛えた分は枠に付く。武器を替えても残り、下がる性能は変わらない。やめれば台は残る
+      { const wpn = (name, atk, aspd) => Object.assign(makeItem(5, 0, 'weapon', 'normal'), { name, kind: name, base: { atk, aspd }, aff: { crit: 0.04 } }), look = () => { computeStats(); const s = player.stats, u = 14 + 1.5 * (player.lv - 1); return [(s.atk / player.mods.atk - u).toFixed(0), (s.aspd / player.mods.aspd - 1).toFixed(3), (s.crit - player.mods.crit - 0.05).toFixed(3)].join('/'); };
+        by('forge'); Object.assign(player.mods, { atk: 1, hp: 1, aspd: 1, mspd: 1, crit: 0, leech: 0, def: 0, range: 1 }); player.skills = perSkill(); player.slots = [null, null, null]; player.eq.armor = Object.assign(makeItem(5, 0, 'armor', 'normal'), { base: { hp: 100, def: 40 }, aff: {} }); player.eq.charm = null; player.eq.weapon = wpn('戦斧', 100, -0.12); o.forge = [look()]; const s0 = map.spot, hit = i => { useSpot(); cardsAt = -1e9; chooseRoad(i); };
+        useSpot(); const cs = [...document.querySelectorAll('#roads .card')].map(v => v.textContent); o.cards = [cs.length, /^武器　\+0 → \+1戦斧得攻撃力 \d+ → \d+会心率 9% → 10%/.test(cs[0]), /^防具　\+0 → \+1.*最大HP .*防御力 /.test(cs[1]), cs[2].startsWith('装飾　+0 → +1（なし）次に身に着けた装飾から効く')].join(); const said = +cs[0].match(/攻撃力 \d+ → (\d+)/)[1]; closeRoads(); o.forge.push(map.spot === s0);
+        hit(0); { const now = said === Math.round(player.stats.atk); o.forge.push(state, gone(), look(), now); } useSpot(); o.forge.push(state); player.eq.weapon = wpn('短剣', 200, 0.2); o.forge.push(look()); by('forge'); hit(0); o.forge.push(look(), J_(player.forge));
+        const hp = player.stats.hp, def = player.stats.def; by('forge'); hit(1); const m = player.mods; o.forge.push(Math.round((player.stats.hp - hp) / m.hp), Math.round(player.stats.def - def)); by('forge'); hit(2); const c0 = player.stats.critDmg; player.eq.charm = Object.assign(makeItem(5, 0, 'charm', 'normal'), { base: { critDmg: 0.2 }, aff: {} }); computeStats(); o.forge.push((player.stats.critDmg - c0).toFixed(2));
+        // バッグ: 鍛えた数を枠に出し、付け替えたときの差にも入れる
+        const w2 = wpn('大剣', 300, 0); player.bag = [w2]; openBag(); document.querySelector('#cells .cell').click(); const row = statChanges(w2).find(v => v[0] === '攻撃力'); player.eq.weapon = w2; computeStats(); o.bagf = [[...document.querySelectorAll('#eqs .slot')].map(v => v.querySelector('.fg')?.textContent ?? '-').join(), document.querySelector('#detail').textContent.includes('鍛冶 +2：武器の性能 +50%（どの武器にも効く）'), row[2] === fmt(player.stats.atk)].join(); closeBag(); o.forge = o.forge.join(' '); }
+      // 鍛冶台でスキル: 持っているスキルだけが出て、2段上がる。Lv5 を超えて Lv8 まで。上がった分は、威力にも待ち時間にも効く
+      { by('forge'); const none = () => { player.skills = perSkill(); player.evo = perSkill(); player.slots = [null, null, null]; }, names = () => roadOpts.slice(3).map(v => `${v.n}${v.k.slice(3)}`).join(), hit = i => { cardsAt = -1e9; chooseRoad(i); }; none(); useSpot(); o.fskill = [roadOpts.length]; closeRoads(); Object.assign(player.skills, { whirl: 5, shield: 7, bind: 8 }); syncSlots(); useSpot(); o.fskill.push(names());
+        const say = [...document.querySelectorAll('#roads .card')].map(v => v.querySelector('.gain,.d').textContent); o.fsay = [say[3], say[4]].join(' '); hit(3); o.fskill.push(player.skills.whirl, state, gone(), J_(player.forge) === J_({ weapon: 2, armor: 1, charm: 1 })); updateHud(true); o.fskill.push(document.querySelector('.sk[data-slot="0"] .rk').textContent);
+        enemies = [Object.assign(makeEnemy('slime', player.x + 40, player.y, 1), { hp: 1e6, maxHp: 1e6 })]; player.cds.whirl = 0; Math.random = () => 0.5; useSkill('whirl'); Math.random = rand; o.fskill.push(((1e6 - enemies[0].hp) / player.stats.atk).toFixed(2), (player.cds.whirl / (1 - player.stats.cdr)).toFixed(1)); enemies = [];
+        by('forge'); useSpot(); hit(4); o.fskill.push(player.skills.shield); none(); player.skills.vow = 2; syncSlots(); by('forge'); useSpot(); hit(3); run.pendingLv = 1; openLevelUp(); o.fskill.push(player.skills.vow, cardOpts.slice(0, 2).every(v => v.type === 'evo' && v.k === 'vow')); show('levelup', false); state = 'play'; run.pendingLv = 0;
+        none(); Object.assign(player.skills, { whirl: 7, vow: 6, bolt: 5 }); for (const k of ['whirl', 'vow', 'bolt']) player.evo[k] = 1; player.duo = 'bolt+vow'; let over = 0; for (let i = 0; i < 80; i++) { run.pendingLv = 1; openLevelUp(); if (cardOpts.length !== 3 || cardOpts.some(v => v.type !== 'stat')) over++; } show('levelup', false); state = 'play'; run.pendingLv = 0; o.fskill.push(over); none(); player.duo = null; o.fskill = o.fskill.join(' '); }
+      // そばにいる物に合わせて、ボタンが入れ替わる
+      const btn = () => { updateHud(true); return ['homeBtn', 'stairsBtn', 'spotBtn'].map(id => $(id).offsetParent ? $(id).textContent.trim().slice(0, 6) : '-').join(); }; o.btn = []; for (const k of ['rest', 'forge', 'altar']) { by(k); o.btn.push(btn()); } by('rest', 80); o.btn.push(btn()); player.x = map.stairs.x; player.y = map.stairs.y; onStairs = true; o.btn.push(btn()); onStairs = false;
+      // どの道も、使う前と後を描いて止まらない。絵が無くても止まらない
+      o.draw = []; for (const k of Object.keys(ROADS)) for (const art of [1, 0]) { const keep = {}; if (!art) for (const v of ['obj_spring', 'obj_forge', 'obj_altar']) { keep[v] = ART[v]; delete ART[v]; } try { go(7, k); if (map.spot) { player.x = map.spot.x; player.y = map.spot.y + 40; map.explored.fill(1); } for (const u of [false, true]) { if (map.spot && u) spendSpot(); miniT = 0; drawMini(1); render(100, 1 / 60); } map.roads = [k, 'vault', 'horde']; onStairs = true; openRoads(); closeRoads(); } catch (e) { o.draw.push(k + e); } Object.assign(ART, keep); } o.draw = o.draw.join();
+      // 使う前は1コマ目。使うと2コマ目がだんだん薄くなり、1秒たつと何も描かれない
+      const px = k => { go(7, k); const im = ART['obj_' + map.spot.k], got = [], org = ctx.drawImage, see = () => { let v = 'なし'; ctx.drawImage = function (i, sx) { if (i === im) v = sx + '@' + ctx.globalAlpha.toFixed(1); return org.apply(this, arguments); }; drawSpot(0); delete ctx.drawImage; got.push(v); }; see(); spendSpot(); see(); updateFx(0.55); see(); updateFx(0.45); see(); return got.join(); }; o.frames = ['rest', 'forge', 'altar'].map(px).join(' '); o.size = ['spring', 'forge', 'altar'].map(k => `${ART['obj_' + k]?.width}x${ART['obj_' + k]?.height}`).join();
+      startRun(); o.start = map.road + J_(player.forge); window.update = U; return o;
+    });
+    check('道: 中身の表は、自動プレイでそろえた値のまま（変えるときは測り直す）', r.table === 'plain/1/0/0/1/1///,rest/0.5/0/無/1/1//spring/,vault/1/0.22/2/1/1/薬無//,horde/1.6/0/無/1/1///,dark/1/0/0/2/0.6///,forge/1/0/無/1/1//forge/稀,altar/1/0/無/1/1//altar/ 0.5 0.5 0.25 3 2 8', r.table);
+    check('道: 落ち着いた道が1本と危ない道が2本。同じ道は続かず、7種とも出る。鍛冶場だけは半分くらいの回数', r.roll === '0 7' && r.rare, J([r.roll, r.rare]));
+    check('道: 同じ階段では、開き直しても3本は変わらない。階が変われば選び直す', r.same === 1 && r.fresh, J([r.same, r.fresh]));
+    check('道: 主の階へは選ばずに下り、主の階の次からはまた選べる', J(r.boss.map(v => v.replace(/ 地下.*/, ''))) === '["主の間へ（F） play 5 plain","下の階へ（F） road 5 plain","下の階へ（F） road 8 plain"]' && r.boss[1].endsWith('地下 6階へ。主の間まで、あと4階') && r.boss[2].endsWith('地下 9階へ。その次は主の間'), J(r.boss));
+    check('道: 敵の数・精鋭・宝箱が、札に書いたとおりに変わる', J(r.mix) === J({ plain: '34 普 1-2', rest: '17 普 0-0', vault: '34 多 3-4', horde: '54 普 0-0', dark: '34 普 1-2', forge: r.mix.forge, altar: '34 普 0-0' }) && /^34 [普中] 0-0 3$/.test(r.mix.forge), J(r.mix));
+    check('道: 泉・鍛冶台・祭壇は、その道にだけあり、入口と階段から離れた床の上にある', r.far === 0 && r.start === 'plain{"weapon":0,"armor":0,"charm":0}', J([r.far, r.start]));
+    check('道: 宝物庫では回復薬が出ない', r.dry === '20,0', r.dry);
+    check('道: 灯の届かない道は、欠片が2倍・灯が短い・遠い敵に気づかれない', J(r.dark) === '["5,1.00,0.55,true,true","10,0.60,0.45,true,false"]', J(r.dark));
+    check('道: 泉は、そばにいるときに1回だけHPを半分回復して、消える。減っていなければ使わず、残る', r.spring === 'true,true,true,true,true,true', r.spring);
+    check('道: 祭壇は、HPを半分捧げるとカードが1枚で、消える。HPが足りなければ使えず、レベルは変わらない', r.altar === 'true,0,true,true,true,true,1,1,levelup,祭壇の恵み,3,play,true,0,祭壇の恵み,true', r.altar);
+    check('道: 鍛冶台は、選んだ枠の良い性能を25%ずつ上げる。装備を替えても残り、重ねられる。やめれば台は残り、使えば消える', r.forge === '100/-0.120/0.040 true play true 125/-0.120/0.050 true play 250/0.250/0.050 300/0.300/0.060 {"weapon":2,"armor":0,"charm":0} 25 10 0.25', r.forge);
+    check('道: 鍛冶台の札に、変わる能力と今の段が出る。装飾が無くても選べる。バッグにも、鍛えた数と付け替えた後の値が出る', r.cards === '3,true,true,true' && r.bagf === '+2,+1,+1,true,true', J([r.cards, r.bagf]));
+    check('道: 鍛冶台では、持っているスキルも2段鍛えられる。Lv5 を超えて Lv8 まで上がり、威力も待ち時間も変わる。Lv8 は出ない', r.fskill === '3 旋風斬　Lv5 → Lv7,灯の盾　Lv7 → Lv8 7 play true true Lv7 3.30 4.0 8 4 true 0' && r.fsay === '得威力 270% → 330%待ち時間 5.0秒 → 4.0秒 得受ける量 46% → 50%待ち時間 7.8秒 → 7.1秒', J([r.fskill, r.fsay]));
+    check('道: そばにある物に合わせて、ボタンが入れ替わる', J(r.btn) === '["-,-,泉の水を飲む","-,-,鍛冶台で鍛え","-,-,祭壇に捧げる","-,-,-","灯台へ帰る（,下の階へ（F,-"]', J(r.btn));
+    check('道: 使い終わった物は、薄れて消える。どの道を描いても、絵が無くても止まらない', r.draw === '' && r.frames === Array(3).fill('0@1.0,64@1.0,64@0.5,なし').join(' ') && r.size === '128x64,128x64,128x64', J([r.draw, r.frames, r.size]));
+    // 本物のキーで: F で開き、出てすぐは選べず、Esc で戻り、番号で進む。選んでいる間は止まっている
+    const ready = () => p.evaluate(() => { startRun(); run.floor = 6; startFloor(); enemies = []; player.x = map.stairs.x; player.y = map.stairs.y; map.roads = ['plain', 'dark', 'forge']; run.shards = 0; player.hp = player.maxHp * 0.5; }), now = () => p.evaluate(() => `${state} ${run.floor} ${map.road} ${(player.hp / player.maxHp).toFixed(1)} ${run.shards}`), log = [], at = () => p.waitForFunction(() => state === 'play' && onStairs), by = () => p.waitForFunction(() => state === 'play' && !onStairs && nearSpot()), can = () => p.waitForFunction(() => state === 'road' && cardsReady()); // PCが重くても、そうなるまで待つ
+    await ready(); await at(); await p.keyboard.press('KeyF'); const t0 = await p.evaluate(() => { const fresh = performance.now() - cardsAt < 5000; cardsAt = performance.now(); const n = cardsReady() || !fresh; chooseRoad(1); return [n, run.time]; }); log.push(await now()); await p.waitForTimeout(500); const still = await p.evaluate(t => run.time === t, t0[1]); await p.keyboard.press('Escape'); log.push(await now()); await at();
+    await p.keyboard.press('KeyF'); await can(); await p.keyboard.press('Digit2'); log.push(await now()); await ready(); await at(); await p.click('#stairsBtn'); await can(); await p.locator('#roads .card').nth(2).click(); log.push(await now());
+    await p.evaluate(() => { enemies = []; player.x = map.spot.x; player.y = map.spot.y + 40; }); await by(); await p.keyboard.press('KeyF'); log.push(await p.evaluate(() => `${state} ${$('rdTitle').textContent}`)); await p.click('#btnRoadBack'); log.push(await p.evaluate(() => { Object.assign(player.skills, { whirl: 1, dash: 1, bolt: 1 }); syncSlots(); return state; })); await by(); await p.keyboard.press('KeyF'); await can(); await p.keyboard.press('Digit6'); log.push(await p.evaluate(() => `${state} ${player.skills.bolt}`));
+    check('道: F で開いて番号かクリックで進む。出てすぐは選べず、Esc で戻る。選ぶ間は止まり、下りると今まで通り回復と欠片がある', t0[0] === false && still && J(log) === '["road 6 plain 0.5 0","play 6 plain 0.5 0","play 7 dark 0.7 21","play 7 forge 0.7 21","road 鍛冶台","play","play 3"]', J([t0[0], still, log]));
+    await c.close();
+    // 7種の道と鍛冶台の札、押すボタンが、どの画面の大きさでも収まる
+    const fit24 = [];
+    for (const [width, height] of [[1280, 720], [844, 390], [390, 844], [360, 640]]) {
+      const cb = await browser.newContext({ viewport: { width, height } }), b = await openGame(cb);
+      fit24.push(await b.evaluate(() => { startRun(); window.update = () => {}; input.mode = innerWidth < 900 ? 'touch' : 'mouse'; applyInputMode(); run.floor = 6; startFloor(); const bad = new Set(), box = e => e.getBoundingClientRect(), over = (v, f) => { const a = box(v), q = box(f); return a.left < q.left - 0.5 || a.right > q.right + 0.5 || a.top < q.top - 0.5 || a.bottom > q.bottom + 0.5; };
+        const look = tag => { const s = $('road'), cs = [...document.querySelectorAll('#roads .card')]; if (s.scrollWidth > innerWidth) bad.add(tag + ' 横にはみ出す'); for (const v of cs) { if (v.scrollHeight > v.clientHeight + 1 || v.scrollWidth > v.clientWidth + 1) bad.add(tag + ' 札からはみ出す'); for (const e of v.querySelectorAll('.k,.n,.d,.gain,.risk,.hot,.ic')) if (over(e, v)) bad.add(tag + ' ' + e.className); if (!v.querySelector('.ic')) bad.add(tag + ' 絵が無い'); if (parseFloat(getComputedStyle(v.querySelector('.gain,.d')).fontSize) < 12) bad.add('字が小さい'); }
+          const last = box($('btnRoadBack')); if (last.bottom + s.scrollTop > s.scrollHeight + 0.5) bad.add(tag + ' 戻るボタン'); if (innerHeight > 700 && !/鍛冶台 /.test(tag) && last.bottom > innerHeight) bad.add(tag + ' 画面の下に隠れる'); };
+        for (const three of [['plain', 'vault', 'horde'], ['rest', 'dark', 'forge'], ['plain', 'altar', 'vault']]) { map.roads = three; openRoads(); look(three.join('・')); closeRoads(); }
+        player.eq.charm = makeItem(20, 0, 'charm', 'legend'); player.eq.weapon = Object.assign(makeItem(20, 0, 'weapon', 'legend'), { name: '生命の灯の欠片石' }); Object.assign(player.forge, { weapon: 11, armor: 11, charm: 11 }); openForge(); look('鍛冶台'); closeRoads(); for (const three of [['whirl', 'dash', 'bolt'], ['thunder', 'orbit', 'lantern'], ['bind', 'shield', 'vow']]) { player.skills = perSkill(); player.slots = [null, null, null]; three.forEach((k, i) => { player.skills[k] = 5 + i; }); openForge(); look('鍛冶台 ' + three.join('・')); if (roadOpts.length !== 6) bad.add('6枚出ない'); if (innerWidth > 1000 && box($('btnRoadBack')).bottom > innerHeight) bad.add('PCで1画面に入らない'); closeRoads(); } openBag(); for (const v of document.querySelectorAll('#eqs .slot')) { const g = v.querySelector('.fg'), n = v.querySelector('.nm'); if (!g || over(g, v) || box(n).right > box(g).left + 0.5) bad.add('バッグの鍛えた数'); } closeBag();
+        for (const k of ['rest', 'forge', 'altar']) { startFloor(k); player.x = map.spot.x; player.y = map.spot.y + 40; onStairs = false; updateHud(true); const a = box($('spotBtn')); if (a.width < 60 || a.left < 0 || a.right > innerWidth || a.bottom > innerHeight) bad.add(k + ' ボタンが画面の外'); for (const t of document.querySelectorAll('.tb,.sk')) { const q = box(t); if (q.width && a.left < q.right && a.right > q.left && a.top < q.bottom && a.bottom > q.top) bad.add(k + ' ボタンが重なる'); } }
+        return [...bad].join() || 'ok'; }));
+      await cb.close();
+    }
+    check('道: 札とボタンが、PC・スマホ横・スマホ縦のどれでも収まり、ほかのボタンと重ならない', fit24.every(v => v === 'ok'), J(fit24));
+  }
+
+  // 25. 灯の明るさ: 3段の切り替え・敵が気づいた瞬間に決まる強さと落とす物・照らす範囲と気づかれる距離・見た目
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await openGame(c);
+    const r = await p.evaluate(() => {
+      const o = {}, rand = Math.random, U = update, rnd3 = v => +v.toFixed(3); window.update = () => {}; startRun(); input.mode = 'mouse'; applyInputMode();
+      o.table = WICKS.map(w => [w.light, w.dmg, w.drop, w.luck, w.shard, w.boss, w.legend].join('/')).join();
+      const field = (road = 'plain') => { run.floor = 7; startFloor(road); run.pendingLv = 0; map.t.fill(0); carve(map, 5, 5, 50, 50); map.rooms = []; map.chests = []; flowFrom = -1; player.x = player.y = 30 * TILE; player.darkness = 0; player.iframes = 1e9; enemies = []; state = 'play'; };
+      const put = (type, d, a = 0) => { const e = makeEnemy(type, player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 7); e.spd = 0; e.cd = 99; enemies.push(e); return e; }, look = () => { updateFlow(); updateEnemies(1 / 60); };
+      // 切り替え: ふつう → 絞る → 明るい → ふつう。端より先へは行かず、遊んでいる間だけ変えられる。階が変わっても残り、次の挑戦では戻る
+      field(); const seq = [player.wick]; for (let i = 0; i < 3; i++) { nextWick(); seq.push(player.wick); } setWick(5); seq.push(player.wick); setWick(-3); seq.push(player.wick); state = 'bag'; nextWick(); seq.push(player.wick); state = 'play'; run.floor = 8; startFloor(); seq.push(player.wick); startRun(); seq.push(player.wick); o.seq = seq.join('');
+      // 気づいた瞬間に決まる。後から灯を変えても、見失ってまた気づいても、変わらない
+      o.see = [0, 1, 2].map(w => { field(); player.wick = w; const e = put('ghoul', 100), d0 = e.dmg; look(); const k = e.dmg / d0; player.wick = 2 - w; look(); e.aggro = false; look(); return `${e.aggro} ${e.wick} ${rnd3(k)} ${rnd3(e.dmg / d0)}`; });
+      // 気づき方はいろいろ: 遠くから斬られる・像が起きる・引き寄せ・縫い止め。呼ばれた手下と、まだ気づいていない敵には付かない
+      field(); player.wick = 0; { const e = put('ghoul', 600), d0 = e.dmg; look(); const before = e.wick; hitEnemy(e, 0.01); const st = put('statue', 600), s0 = st.dmg; wakeStatue(st); const q = put('slime', 150); pullEnemies(200); const b = put('slime', 700); stun(b, 1); updateEnemies(1 / 60); const boss = makeBoss(5, player.x + 300, player.y), b0 = boss.dmg; enemies.push(boss); bossRef = boss; bossAwake = false; wakeBoss(); const b1 = boss.dmg; hitEnemy(boss, 0.01); const mi = put('slime', 90); mi.minion = true; const m0 = mi.dmg; look();
+        o.ways = [before ?? 'なし', e.wick, rnd3(e.dmg / d0), st.wick, rnd3(st.dmg / s0), q.wick, b.wick, boss.wick, rnd3(b1 / b0), rnd3(boss.dmg / b0), mi.aggro, mi.wick ?? 'なし', rnd3(mi.dmg / m0)].join(); $('bossWrap').classList.add('hidden'); bossRef = null; bossAwake = false; }
+      // 照らす範囲（ふつうの道・目つぶし・灯の届かない道）と、気づかれる距離
+      const ratio = () => +(lightRadius() / player.stats.light + 1e-9).toFixed(2); o.light = ['plain', 'dark'].map(k => [0, 1, 2].map(w => { field(k); player.wick = w; const a = ratio(); player.darkness = 1; const b = ratio(); player.darkness = 0; return `${a}/${b}`; }).join()).join(' ');
+      o.far = [0, 1, 2].map(w => [180, 250, 350].map(d => { field(); player.wick = w; const e = put('ghoul', d); look(); return +e.aggro; }).join('')).join();
+      field(); player.wick = 2; lastRevealT = -1; map.explored.fill(0); revealAround(); const n2 = map.explored.reduce((a, b) => a + b); map.explored.fill(0); player.wick = 0; revealAround(); o.reveal = [map.explored.reduce((a, b) => a + b) > 0, map.explored.reduce((a, b) => a + b) < n2 * 0.4].join();
+      // 落とす物: 装備の率・欠片・珍しさ。主は、数と、1つ目がレジェンドになる率
+      const mk = makeItem; o.loot = [0, 1, 2, null].map(w => { field(); let items = 0, bonus = new Set(); window.makeItem = (f, b, ...a) => { items++; bonus.add(b); return mk(f, b, ...a); }; const s0 = run.shards, N = 5000; for (let i = 0; i < N; i++) { const e = put('slime', 100); if (w !== null) e.wick = w; e.xp = 0; e.hp = 0; enemies.length = 0; drops.length = 0; fx.length = 0; killEnemy(e); } window.makeItem = mk; return [items / N, (run.shards - s0) / N, [...bonus].join()]; });
+      o.boss = [0, 1, 2].map(w => { let n = 0, leg = 0; const N = 1200; for (let i = 0; i < N; i++) { if (i % 50 === 0) { run.floor = 5; startFloor(); state = 'play'; } const e = makeBoss(5, player.x, player.y); e.wick = w; e.xp = 0; e.hp = 0; drops.length = 0; fx.length = 0; let first = null; window.makeItem = (...a) => { const it = mk(...a); first ??= it.rarity; return it; }; killEnemy(e); n += drops.filter(d => d.item).length; if (first === 'legend') leg++; } window.makeItem = mk; run.pendingLv = 0; return [n / N, leg / N]; });
+      // 画面: 印と読み上げ・知らせは1つだけ・使っていなければ2階で知らせる
+      startRun(); $('toasts').textContent = ''; const btn = () => { updateHud(true); return $('btnWick').firstElementChild.style.getPropertyValue('--m') + $('btnWick').getAttribute('aria-label'); }; o.btn = [btn()]; $('btnWick').click(); o.btn.push(btn()); nextWick(); o.btn.push(btn()); o.toast = [...document.querySelectorAll('.toast.wk')].map(v => v.textContent).join('｜');
+      const tip = used => { startRun(); player.wickUsed = used; $('toasts').textContent = ''; const at = f => { $('toasts').textContent = ''; run.floor = f; startFloor(); return $('toasts').textContent.includes('灯の明るさ'); }; return [at(2), at(3)].join(); }; o.tip = [tip(false), tip(true)].join(' ');
+      // 見た目: 紫の影と淡い光は、その灯で気づいた敵にだけ出る。明るさはなめらかに変わる
+      field(); const dt0 = drawTint; let tints = 0; window.drawTint = (...a) => { tints++; return dt0(...a); }; o.tint = [undefined, 0, 1, 2].map(w => { const e = put('ghoul', 60); e.wick = w; tints = 0; drawEnemy(e, 500); enemies.length = 0; return tints; }).join(''); window.drawTint = dt0;
+      player.wick = 1; for (let i = 0; i < 60; i++) drawLight(0); const v0 = lightView; player.wick = 0; const vs = []; for (let i = 0; i < 80; i++) { drawLight(0); vs.push(lightView); } o.smooth = [vs[0] < v0 && vs[0] > lightRadius() + 20, vs.every((v, i) => !i || v <= vs[i - 1]), Math.abs(vs.at(-1) - lightRadius()) < 1].join();
+      window.update = U; return o;
+    });
+    check('灯: 3段の表は、自動プレイでそろえた値のまま（変えるときは測り直す）', r.table === '0.65/1.35/2/1/1.5/4/0.75,1/1/1/0/1/3/0.5,1.35/0.8/0.2/0/0.5/2/0.25', r.table);
+    check('灯: ふつう→絞る→明るい→ふつう と変わり、遊んでいる間だけ変えられる。階が変わっても残り、次の挑戦では戻る', r.seq === '102120001', r.seq);
+    check('灯: 敵の強さは、最初に気づいた瞬間の明るさで決まる。後から灯を変えても、見失っても変わらない', J(r.see) === '["true 0 1.35 1.35","true 1 1 1","true 2 0.8 0.8"]', J(r.see));
+    check('灯: 斬られて気づく・像が起きる・引き寄せ・縫い止め・主の目覚めでも決まる。呼ばれた手下には付かない', r.ways === 'なし,0,1.35,0,1.35,0,0,0,1.35,1.35,true,なし,1', r.ways);
+    check('灯: 照らす範囲が変わり、目つぶしや暗い道と重なっても、見えなくはならない', r.light === '0.65/0.49,1/0.55,1.35/0.55 0.45/0.4,0.6/0.45,0.81/0.55' && r.reveal === 'true,true', J([r.light, r.reveal]));
+    check('灯: 絞ると近くまで気づかれず、明るいと遠くから気づかれる', r.far === '100,110,111', r.far);
+    { const near = (a, b, d) => Math.abs(a - b) < d, w = [[0.16, 1.5, '1'], [0.08, 1, '0'], [0.016, 0.5, '0'], [0.08, 1, '0']]; check('灯: 落とす装備の率・珍しさ・欠片が、気づいた時の明るさで変わる', r.loot.every((v, i) => near(v[0], w[i][0], 0.017) && near(v[1], w[i][1], 0.04) && v[2] === w[i][2]), J(r.loot));
+      check('灯: 主が落とす装備の数と、レジェンドの出やすさも変わる', r.boss.every((v, i) => v[0] === [4, 3, 2][i] && near(v[1], [0.75, 0.5, 0.25][i], 0.1)), J(r.boss)); }
+    check('灯: ボタンの印と知らせが、今の明るさに合う。知らせは1つだけ', J(r.btn) === '["1灯の明るさ：ふつうの灯","0灯の明るさ：絞った灯","2灯の明るさ：明るい灯"]' && r.toast === '明るい灯　気づいた敵は弱いが、あまり落とさない', J([r.btn, r.toast]));
+    check('灯: 一度も変えていなければ、2階で変え方を知らせる', r.tip === 'true,false false,false', r.tip);
+    check('灯: 印は、絞った灯と明るい灯で気づいた敵にだけ出る。明るさはなめらかに変わる', r.tint === '0101' && r.smooth === 'true,true,true', J([r.tint, r.smooth]));
+    // 本物の操作: C キー・ホイール・ボタン。バッグを開いている間は変わらない
+    const w = () => p.evaluate(() => player.wick), log = []; await p.evaluate(() => { startRun(); enemies = []; }); await p.mouse.move(640, 400);
+    await p.keyboard.press('KeyC'); log.push(await w()); for (const d of [-100, -100, -100]) { await p.waitForTimeout(220); await p.mouse.wheel(0, d); await p.waitForTimeout(60); log.push(await w()); } await p.waitForTimeout(220); await p.evaluate(() => { for (let i = 0; i < 2; i++) cv.dispatchEvent(new WheelEvent('wheel', { deltaY: 100 })); }); log.push(await w());
+    await p.click('#btnWick'); log.push(await w()); await p.keyboard.press('KeyI'); await p.keyboard.press('KeyC'); await p.waitForTimeout(220); await p.mouse.wheel(0, 100); await p.waitForTimeout(60); log.push(await w()); await p.keyboard.press('KeyI');
+    check('灯: C キー・ホイール・右上のボタンで変えられる。ホイールは1回で1段。バッグを開いている間は変わらない', log.join('') === '0122100', log.join(''));
+    await c.close();
+  }
+
+  // 26. 合わせ技: 武器の決め手・選んだスキルの効き目（9種）・合わせるスキルの選び方・36通りの名前と見た目
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await openGame(c);
+    const r = await p.evaluate(() => {
+      const o = {}, rand = Math.random, U = update, KINDS = ['短剣', '片手剣', '戦斧', '大剣'], KEYS = Object.keys(SKILLS), n3 = v => +v.toFixed(3); window.update = () => {}; const aim = aimAngle;
+      o.table = Object.entries(WAYS).map(([k, v]) => `${k} ${v.each}/${v.all}/${v.rest}`).join(); const all = KINDS.flatMap(w => KEYS.map(k => comboName(w, k))); o.names = [new Set(all).size, all.every(v => v && v.length <= 5), KEYS.every(k => COMBOS[k].names.length === 4 && COMBOS[k].text)].join();
+      // 部屋の真ん中で右を向く。敵は [距離, 角度, 向き, 気づいているか]。会心なし・ぶれなし
+      const scene = (w, k, foes, lv = 1, type = 'slime') => {
+        Math.random = rand; startWeapon = w; startRun(); map.t.fill(0); carve(map, 14, 14, 32, 32); map.rooms = []; map.chests = []; map.stairs = null; delete map.open; delete map.chunks; delete map.dress; delete map.face; flowFrom = -1; hazards = []; pshots = []; fx = []; texts = [];
+        player.x = player.y = 30 * TILE; Object.assign(player, { hp: 500, maxHp: 1000, iframes: 0 }); input.mode = 'touch'; input.atk = false; input.vx = input.vy = 0; if (k) { player.skills[k] = lv; syncSlots(); } Math.random = () => 0.5; window.aimAngle = () => 0;
+        enemies = foes.map(([d, a, ang = Math.PI, aggro = true]) => Object.assign(makeEnemy(type, player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 1), { ang, aggro, wick: 1, spd: 0, hp: 1e6, maxHp: 1e6, touchCd: 1e9, cd: 1e9 })); return enemies;
+      };
+      const lost = e => n3((1e6 - e.hp) / player.stats.atk), wait = s => { for (let i = 0; i < Math.round(s * 60); i++) { for (const e of enemies) e.kx = e.ky = 0; U(1 / 60); } };
+      // 決め手: どの武器も、決め手が決まったときだけ出る。合わせていないスキルは出ない
+      const org = { ...COMBO_DO }; let got = []; for (const k of KEYS) COMBO_DO[k] = (hits, c, w, up) => got.push(`${k}${hits.length}`); const did = fn => { got = []; fn(); return got.join('+') || 'なし'; };
+      o.when = [
+        did(() => { scene('短剣', 'bolt', [[50, 0]]); swing(); }), did(() => { scene('短剣', 'bolt', [[50, 0, 0]]); swing(); }), did(() => { scene('短剣', 'bolt', [[50, 0, Math.PI, false]]); swing(); }), did(() => { const [e] = scene('短剣', 'bolt', [[50, 0]]); e.stunT = 1; swing(); }),
+        did(() => { scene('片手剣', 'bolt', [[45, 0]]); player.restT = 1; swing(); wait(0.05); }), did(() => { scene('片手剣', 'bolt', [[45, 0]]); player.restT = 1; swing(); damagePlayer(10, player.x + 45, player.y); wait(0.05); }), did(() => { scene('片手剣', 'bolt', []); player.restT = 1; swing(); damagePlayer(10, player.x + 45, player.y); wait(0.05); }),
+        did(() => { scene('戦斧', 'bolt', [[60, 0]]); slam(0.9); }), did(() => { scene('戦斧', 'bolt', [[60, 0], [60, 1]]); slam(1); }), did(() => { scene('戦斧', 'bolt', []); slam(1); }),
+        did(() => { scene('大剣', 'bolt', [[60, 0]]); swing(); }), did(() => { scene('大剣', 'bolt', [[60, 0], [60, 1], [60, -1]]); swing(); }), did(() => { const [e] = scene('大剣', 'bolt', [[60, 0]]); e.boss = true; swing(); }),
+        did(() => { scene('大剣', null, [[60, 0], [60, 1]]); swing(); })].join(' ');
+      // 続けては出ない（片手剣だけ0.5秒、ほかは1秒）
+      o.rest = KINDS.map(w => { scene(w, 'vow', [[50, 0], [50, 0.6]]); const at = t => { run.time = 100 + t; return did(() => combo(enemies, enemies[0])) === 'なし' ? 0 : 1; }; return [at(0), at(0.4), at(0.6), at(0.95), at(1.1)].join(''); }).join();
+      o.only = did(() => { scene('大剣', 'vow', [[60, 0], [60, 1]]); Object.assign(player.skills, { bolt: 5, orbit: 5 }); syncSlots(); swing(); }); Object.assign(COMBO_DO, org);
+      // 効き目。武器の強さと、スキルの段（1段12%）がかかる
+      const fire = (w, k, foes, lv, n = foes.length, type) => { const es = scene(w, k, foes, lv, type); run.time = 50; combo(es.slice(0, n), { x: es[0]?.x ?? player.x + 40, y: es[0]?.y ?? player.y }); return es; };
+      { const es = fire('短剣', 'whirl', [[60, 0], [60, 0.9], [60, Math.PI]], 1, 1); o.whirl = [es.map(lost).join()]; const e2 = fire('大剣', 'whirl', [[60, 0]], 5); o.whirl.push(lost(e2[0])); const e3 = fire('短剣', 'whirl', [[24, 0], [70, 0]], 1, 1); o.whirl.push(lost(e3[1])); { const e4 = scene('短剣', 'whirl', [[24, 0], [70, 0]]), tx = Math.floor((player.x + 45) / TILE); for (let y = 0; y < map.H; y++) map.t[y * map.W + tx] = 0; e4[1].x = (tx + 1) * TILE + 16; combo([e4[0]], e4[0]); o.whirl.push(lost(e4[1])); } o.whirl = o.whirl.join(' '); }
+      { const es = fire('片手剣', 'dash', [[60, 0], [60, 1]], 1, 1); o.dash = [es.map(lost).join()]; player.cds.dash = 3; player.pairAt = 0; combo([], player); o.dash.push(player.cds.dash); player.cds.dash = 0.4; player.pairAt = 0; combo([], player); o.dash.push(player.cds.dash); o.dash = o.dash.join(' '); }
+      { const es = fire('戦斧', 'bolt', [[60, 0], [160, 0.5], [250, -0.5]], 1, 1), s = pshots[0]; o.bolt = [pshots.length, n3(s.mult), Math.abs(angDiff(Math.atan2(s.vy, s.vx), angTo(player, es[1]))) < 0.01, s.boom]; wait(0.6); o.bolt.push(lost(es[1]) > 0, lost(es[2])); const e2 = fire('短剣', 'bolt', [[60, 0]], 1); o.bolt.push(pshots.length, lost(e2[0])); o.bolt = o.bolt.join(); }
+      { const es = fire('大剣', 'thunder', Array.from({ length: 7 }, (_, i) => [60, i * 0.3 - 0.9]), 1); o.thunder = es.map(lost).join() + ' ' + lost(fire('短剣', 'thunder', [[60, 0]], 5)[0]); }
+      { const es = fire('短剣', 'orbit', [[60, 0]], 1), v = []; wait(0.1); for (let i = 0; i < 8; i++) { wait(0.5); v.push(Math.round(lost(es[0]) / 0.24)); } o.orbit = v.join('') + (es[0].fire === null); const e2 = fire('短剣', 'orbit', [[60, 0]], 1); wait(1.6); player.pairAt = 0; combo(e2, e2[0]); wait(4); o.orbit += ' ' + Math.round(lost(e2[0]) / 0.24); }
+      { const es = fire('戦斧', 'lantern', [[60, 0]], 1); const h = hazards[0]; o.lantern = [h.mini, h.max, n3(h.mult)]; const x0 = h.x; player.evo.lantern = 1; wait(1); o.lantern.push(h.x === x0, lost(es[0]) > 0); player.evo.lantern = 0; player.cds.lantern = 0; useSkill('lantern'); wait(0.02); o.lantern.push(hazards.length); player.pairAt = 0; combo(es, es[0]); wait(0.02); o.lantern.push(hazards.filter(v => v.mini).length, hazards.filter(v => !v.mini).length); wait(3.1); o.lantern.push(hazards.filter(v => v.mini).length, hazards.length); o.lantern = o.lantern.join(); }
+      { const es = fire('片手剣', 'bind', [[60, 0]], 1); o.bind = [n3(es[0].stunT), lost(es[0])]; o.bind.push(n3(fire('短剣', 'bind', [[60, 0]], 5)[0].stunT)); const [b] = scene('短剣', 'bind', [[60, 0]]); b.boss = true; combo([b], b); o.bind.push(b.stunT, lost(b)); o.bind = o.bind.join(); }
+      { fire('短剣', 'shield', [[60, 0]], 1); o.shield = [n3(player.shieldHp), player.shieldT, player.shieldLite]; player.evo.shield = 2; o.shield.push(aspdNow() / player.stats.aspd); player.evo.shield = 1; const [e] = enemies; player.shieldT = 0.01; wait(0.03); o.shield.push(lost(e), player.shieldHp); for (let i = 0; i < 40; i++) { player.pairAt = 0; combo([], player); } o.shield.push(n3(player.shieldHp / player.maxHp)); // 上限まで
+        player.evo.shield = 2; player.cds.shield = 0; useSkill('shield'); o.shield.push(player.shieldLite, aspdNow() / player.stats.aspd, n3(player.shieldHp)); player.shieldT = 1; player.shieldHp = 50; player.pairAt = 0; combo([], player); o.shield.push(player.shieldT, n3(player.shieldHp)); o.shield = o.shield.join(); }
+      { fire('大剣', 'vow', [[60, 0]], 1); o.vow = [n3(player.hp)]; player.hp = 998; player.pairAt = 0; combo([], player); o.vow.push(player.hp); o.vow = o.vow.join(); }
+      Math.random = rand; window.aimAngle = aim;
+      // 合わせるスキル: 最初に覚えた物が自動で入り、ほかを覚えても変わらない。バッグで替えられ、次の挑戦では戻る
+      startWeapon = '短剣'; startRun(); enemies = []; input.mode = 'mouse'; applyInputMode(); const learn = k => { run.pendingLv = 1; openLevelUp(); cardOpts[0] = { type: 'skill', k }; chooseCard(0); }; o.pair = [player.pair]; learn('thunder'); o.pair.push(player.pair); learn('bind'); learn('vow'); o.pair.push(player.pair); updateHud(true);
+      const mark = () => [...document.querySelectorAll('#skillbar .sk')].map(v => +v.classList.contains('paired')).join('') + [...document.querySelectorAll('#tbtns .tb')].map(v => +v.classList.contains('paired')).join(''); o.pair.push(mark()); player.bag = [Object.assign(makeItem(5, 0, 'weapon', 'normal'), { kind: '大剣' })]; openBag(); const list = () => [...document.querySelectorAll('#pairs .pair')].map(v => v.querySelector('.nm').textContent + (v.getAttribute('aria-pressed') === 'true' ? '*' : '')).join(); o.bag = [$('pairHead').textContent, list()];
+      const order = syncSlots(), at = order.indexOf('bind'); document.querySelectorAll('#pairs .pair')[at].click(); o.bag.push(list()); document.querySelector('#cells .cell').click(); o.bag.push([...document.querySelectorAll('#detail .way')].map(v => v.textContent).at(-1)); document.querySelector('#detail .btn').click(); o.bag.push($('pairHead').textContent, list()); closeBag(); updateHud(true); o.pair.push(player.pair, mark());
+      $('toasts').textContent = ''; U(1 / 60); o.toast = [...document.querySelectorAll('.toast')].map(v => v.textContent).join('｜'); startRun(); o.pair.push(player.pair); openBag(); o.none = $('pairs').textContent; closeBag();
+      // 札: 新しいスキルには、今の武器との合わせ技が出る。覚えた後の強化の札には出ない
+      startWeapon = '戦斧'; startRun(); run.pendingLv = 1; openLevelUp(); o.card = [...document.querySelectorAll('#cards .card')].every((v, i) => v.querySelector('.cm').textContent === `合わせ技「${comboName('戦斧', cardOpts[i].k)}」${comboText('戦斧', cardOpts[i].k)}`); player.skills.vow = 1; player.skills.bolt = 1; player.skills.dash = 1; syncSlots(); let more = 0; for (let i = 0; i < 40; i++) { openLevelUp(); more += document.querySelectorAll('#cards .cm').length; } o.card = [o.card, more].join(); show('levelup', false); state = 'play'; run.pendingLv = 0;
+      // 36通りとも、出した直後から1秒描いて止まらない
+      o.draw = []; for (const w of KINDS) for (const k of KEYS) { scene(w, k, [[55, 0, 0], [50, 0.8, 0], [160, 0.4]], 3, 'ghoul'); Math.random = rand; try { if (w === '戦斧') slam(1); else if (w === '片手剣') riposte(0); else swing(); if (player.pairAt <= run.time) o.draw.push(`${w}${k}が出ない`); for (let i = 0; i < 60; i++) { U(1 / 60); if (i % 6 === 0) render(i * 16, 1 / 60); } } catch (e) { o.draw.push(w + k + e); } } o.draw = o.draw.join(); window.aimAngle = aim; Math.random = rand;
+      scene('短剣', 'thunder', [[50, 0, 0]]); swing(); o.say = texts.some(t => t.txt === '雷刺し'); texts = []; run.time += 1.2; swing(); const often = texts.some(t => t.txt === '雷刺し'); run.time += 2; swing(); o.say = [o.say, often, texts.some(t => t.txt === '雷刺し')].join(); Math.random = rand; window.aimAngle = aim; window.update = U; return o;
+    });
+    check('合わせ技: 武器の表は、自動プレイでそろえた値のまま（変えるときは測り直す）。36通りの名前が全部違う', r.table === '短剣 1.5/1.5/1,片手剣 2.2/2.2/0.5,戦斧 0.6/1.1/1,大剣 0.8/1.6/1' && r.names === '36,true,true', J([r.table, r.names]));
+    check('合わせ技: 短剣は背中・気づいていない敵・縫い止めた敵、片手剣ははじいた時（弾でも）、戦斧はためきって当てた時、大剣は2体以上か主で出る', r.when === 'なし bolt1 bolt1 bolt1 なし bolt1 bolt0 なし bolt2 なし なし bolt3 bolt1 なし', r.when);
+    check('合わせ技: 続けては出ず、合わせたスキルだけが出る', r.rest === '10001,10101,10001,10001' && r.only === 'vow2', J([r.rest, r.only]));
+    check('合わせ技: 旋風斬は当てた所の周りも斬り、壁の向こうと遠くには届かない', r.whirl === '0.825,0.825,0 0.651 0.825 0', r.whirl);
+    check('合わせ技: 疾風は同じ敵をもう一度斬り、待ち時間が1秒縮む', r.dash === '1.32,0 2 0', r.dash);
+    check('合わせ技: 灯火弾は一番近い別の敵へ飛び、いなければその場ではぜる', r.bolt === '1,0.99,true,60,true,0,0,0.9', r.bolt);
+    check('合わせ技: 落雷は当てた敵に落ちる（5体まで）。段が上がると強くなる', r.thunder === '0.48,0.48,0.48,0.48,0.48,0,0 1.332', r.thunder);
+    check('合わせ技: 火の輪は3秒燃やす。重ねても2倍にはならず、燃え直すだけ', r.orbit === '12345666true 9', r.orbit);
+    check('合わせ技: 置き灯籠は小さな灯籠が3秒撃つ。1つだけで、本物の灯籠とは別に立ち、変化は乗らない', r.lantern === 'true,3,0.22,true,true,2,1,1,0,1', r.lantern);
+    check('合わせ技: 影縫いは当てた敵を止め、主には追い打ち', r.bind === '1.1,0,1.11,0,0.75', r.bind);
+    check('合わせ技: 灯の盾は小さく3秒張る（上限あり）。変化は乗らず、本物の盾には量だけ足して時間は延ばさない', r.shield === '15,3,true,1,0,0,0.22,false,1.25,220,1,65', r.shield);
+    check('合わせ技: 血の誓いはHPを少し回復し、満タンは越えない', r.vow === '516,1000', r.vow);
+    check('合わせ技: 最初に覚えたスキルが入り、バッグで替えられ、ボタンに印が付く。次の挑戦では戻る', J(r.pair) === J([null, 'thunder', 'thunder', r.pair[3], 'bind', r.pair[5], null]) && r.pair[3] !== r.pair[5] && [r.pair[3], r.pair[5]].every(v => /^0(100|010|001)$/.test(v.slice(0, 4)) && v.slice(0, 4) === v.slice(4)), J(r.pair));
+    check('合わせ技: バッグに3つの技が出て、選ぶと替わる。武器の説明にも、その武器で出る技が出る', r.bag[0] === '合わせ技　短剣：背中を突くと出る' && r.bag[1].split(',').sort().join() === ['影刺し＋影縫い', '血吸い＋血の誓い', '雷刺し＋落雷*'].sort().join() && r.bag[2].includes('影刺し＋影縫い*') && r.bag[3] === '合わせ技「影薙ぎ」：2体以上か主を薙ぐと、当てた敵が動けなくなる（主には追い打ち）' && r.bag[4] === '合わせ技　大剣：2体以上か主を薙ぐと出る' && r.bag[5].includes('影薙ぎ＋影縫い*') && r.none === 'スキルを覚えると、武器と合わせた技が出せる', J([r.bag, r.none]));
+    check('合わせ技: 武器の種類が変わると、出る技も知らせる。技の名前は、続けて出るときは時々だけ', r.toast === '大剣　遅いが広い。敵を集めてから薙ぐ｜合わせ技　影薙ぎ' && r.say === 'true,false,true', J([r.toast, r.say]));
+    check('合わせ技: 新しいスキルの札に、今の武器との技が出る。強化の札には出ない', r.card === 'true,0', r.card);
+    check('合わせ技: 36通りとも出て、描いても止まらない', r.draw === '', r.draw);
+    await c.close();
+    // 武器4種 × スキル9種の札と、バッグの一覧が、どの画面の大きさでも収まる
+    const fit26 = [];
+    for (const [width, height] of [[1280, 720], [844, 390], [390, 844], [360, 640]]) {
+      const cb = await browser.newContext({ viewport: { width, height } }), b = await openGame(cb);
+      fit26.push(await b.evaluate(() => { const bad = new Set(), box = e => e.getBoundingClientRect(); for (const w of ['短剣', '片手剣', '戦斧', '大剣']) { startWeapon = w; startRun(); window.update = () => {}; input.mode = innerWidth < 900 ? 'touch' : 'mouse'; applyInputMode(); const ks = Object.keys(SKILLS);
+          for (let i = 0; i < 9; i += 3) { run.pendingLv = 1; const bc = shuffle; window.shuffle = a => a; openLevelUp(); window.shuffle = bc; cardOpts = ks.slice(i, i + 3).map(k => ({ type: 'skill', k })); const sh = shuffle; window.shuffle = a => a.length === 9 || a.every(v => ks.includes(v)) ? [...ks.filter(k => !ks.slice(i, i + 3).includes(k)), ...ks.slice(i, i + 3)] : a; buildCards(); window.shuffle = sh;
+            for (const v of document.querySelectorAll('#cards .card')) { const f = box(v), t = v.querySelector('.cm'); if (!t) { bad.add('技が無い'); continue; } if (v.scrollHeight > v.clientHeight + 1 || v.scrollWidth > v.clientWidth + 1) bad.add(w + ' 札からはみ出す'); for (const e of v.querySelectorAll('.k,.n,.d,.cm,.hot')) { const a = box(e); if (a.left < f.left + 8 || a.right > f.right - 8 || a.bottom > f.bottom - 8) bad.add(w + ' 縁に当たる ' + e.className); } } if ($('levelup').scrollWidth > innerWidth) bad.add('横にはみ出す'); if (innerWidth > 1000 && box($('cardKeys')).bottom > innerHeight) bad.add('PCで1画面に入らない'); show('levelup', false); state = 'play'; run.pendingLv = 0; }
+          player.skills = perSkill(); for (const k of ['dash', 'bind', 'lantern']) player.skills[k] = 5; player.slots = [null, null, null]; syncSlots(); openBag(); for (const v of document.querySelectorAll('#pairs .pair')) if (v.scrollWidth > v.clientWidth + 1 || v.scrollHeight > v.clientHeight + 1 || box(v).right > innerWidth || box(v).height < 44) bad.add('一覧からはみ出す'); if (document.querySelectorAll('#pairs .pair').length !== 3) bad.add('3つ出ない'); closeBag(); }
+        return [...bad].join() || 'ok'; }));
+      await cb.close();
+    }
+    check('合わせ技: 札とバッグの一覧が、PC・スマホ横・スマホ縦のどれでも、はみ出さない', fit26.every(v => v === 'ok'), J(fit26));
+  }
+
+  // 27. 中断と続き: 丸ごと保存して同じ所から続く・欠片は二重に増えない・2台での受け渡し・ページの更新・こわれた保存
+  {
+    // 同じかどうかを比べる中身。敵の構えと向きは、続きでは仕切り直しになるので比べない
+    const SIG = `window.sig = () => JSON.stringify({ run: [run.id, run.floor, run.kills, run.shards, +run.time.toFixed(2), run.found, run.revived, run.pendingLv, run.gift, run.shardLog, run.up], map: [map.f, map.road, map.roads ?? null, map.seed, packBits(map.t), packBits(map.explored), map.chests, map.stairs && [map.stairs.x, map.stairs.y], map.spot && [map.spot.k, map.spot.x, map.spot.y], map.start],
+      foes: enemies.map(e => [e.type, e.name, +e.x.toFixed(3), +e.y.toFixed(3), +e.hp.toFixed(3), +e.maxHp.toFixed(3), +e.dmg.toFixed(4), +e.r.toFixed(2), +e.xp.toFixed(3), e.elite, e.boss, e.aggro, e.wick ?? null, !!e.minion, enemies.indexOf(e.summoner), e.fire || null, e.state === 'statue']), drops: drops.map(d => [+d.x.toFixed(2), +d.y.toFixed(2), !!d.potion, d.item || null]), awake: bossAwake,
+      p: [+player.x.toFixed(3), +player.y.toFixed(3), player.lv, player.xp, player.xpNext, +player.hp.toFixed(3), player.maxHp, player.skills, player.slots, player.cds, player.evo, player.mods, player.eq, player.bag, player.forge, player.wick, player.pair, +player.shieldHp.toFixed(3), +player.shieldT.toFixed(3), +player.vowT.toFixed(3), player.stats] });`;
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }); await c.addInitScript(SIG); let p = await openGame(c); const reopen = async (q = p) => { await q.reload(); await q.waitForTimeout(250); };
+    // いろいろ持たせた状態で閉じて、開き直し、続きから
+    await p.click('#btnStart'); const before = await p.evaluate(() => { __upd = update; window.update = () => {}; Object.assign(meta.up, { atk: 3, hp: 2 }); run.up = clone(meta.up); run.floor = 13; startFloor('vault'); Object.assign(player.skills, { bind: 3, thunder: 5, dash: 1 }); syncSlots(); player.evo.thunder = 2; player.pair = 'thunder'; player.forge.weapon = 2; player.wick = 0; player.mods.atk = 1.3; player.lv = 17; player.xpNext = xpNeed(17); player.xp = 33; player.cds.bind = 4.2; player.shieldHp = 20; player.shieldT = 2; player.eq.charm = makeItem(12, 1, 'charm', 'legend'); player.bag = [makeItem(12, 0, 'weapon', 'rare'), makeItem(12, 0, 'armor', 'magic')]; computeStats(); player.hp = 77.5;
+      map.chests[0].open = true; dropPotion(player.x + 90, player.y); dropItem(player.x - 90, player.y, makeItem(12)); enemies[0].hp *= 0.4; hitEnemy(enemies[1], 0.01); enemies[1].fire = { t: 2, next: 0.3, mult: 0.2 }; summonMinions(enemies[2], 'leech', 2); enemies.push(makeEnemy('statue', player.x + 300, player.y, 13)); enemies[3].state = 'wind'; enemies[3].telegraph = circleHazard(player.x, player.y, 50, 1, 5); map.explored.fill(1, 500, 900); run.shards = 340; run.shardLog.kill = 340; run.time = 1234.5; run.kills = 99; map.roads = ['plain', 'dark', 'forge']; player.x += 37; return sig(); });
+    const purse0 = await p.evaluate(() => meta.shards); await reopen(); const base = await p.evaluate(() => [state, $('againText').textContent, $('btnAgain').offsetParent !== null, $('btnStart').textContent, meta.shards, meta.runs, meta.best, !$('carried').classList.contains('hidden')]); await p.click('#btnAgain'); const after = await p.evaluate(() => { __upd = update; window.update = () => {}; return [sig(), state, hazards.length, enemies.every(e => !e.telegraph && ['idle', 'statue'].includes(e.state)), $('pause').classList.contains('hidden')]; });
+    const same = (a, b) => { const x = JSON.parse(a), y = JSON.parse(b), bad = []; for (const k in x) x[k].forEach ? x[k].forEach((v, i) => { if (J(v) !== J(y[k][i])) bad.push(`${k}${i} ${J(v)?.slice(0, 60)}→${J(y[k][i])?.slice(0, 60)}`); }) : J(x[k]) !== J(y[k]) && bad.push(k); return bad.join(' ') || 'ok'; };
+    check('中断: 閉じて開き直しても、階・地図・敵・落ちた物・装備・スキル・HP が全部同じ所から続く', same(before, after[0]) === 'ok' && J(before.length) === J(after[0].length), same(before, after[0]));
+    check('中断: 続きは一時停止で始まり、敵は構え直す', after[1] === 'pause' && after[2] === 0 && after[3] && !after[4], J(after.slice(1)));
+    check('中断: 灯台に、途中の挑戦の中身と「続きから」が出る。欠片と最深記録は、もう入っている', base[0] === 'base' && /^途中の挑戦　地下 13階・Lv 17・片手剣「雷返し」・20分$/.test(base[1]) && base[2] && base[3] === '新しく潜る' && base[4] - purse0 === 340 && base[5] === 1 && base[6] === 13 && base[7], J(base));
+    // 欠片: 何度閉じても、続きを遊んで終えても、1回ぶんだけ
+    const money = []; const m = () => p.evaluate(() => [meta.shards, meta.runs]); for (let i = 0; i < 2; i++) { await reopen(); money.push(await m()); } await p.click('#btnAgain'); await p.evaluate(() => { run.shards += 100; }); await reopen(); money.push(await m()); const quiet = await p.evaluate(() => $('carried').textContent); await p.click('#btnAgain'); await p.evaluate(() => { run.shards += 25; endRun('retreat'); $('btnResBack').click(); }); money.push(await m()); await reopen(); money.push(await m(), await p.evaluate(() => $('again').classList.contains('hidden')));
+    check('中断: 何度閉じても、続きを終えても、欠片と挑戦の数は二重に増えない。終えたら「続きから」は消える', J(money) === '[[340,1],[340,1],[440,1],[465,1],[465,1],true]' && quiet.includes('欠片 100個'), J([money, quiet]));
+    // 知らせが来ないまま落ちたとき（10秒ごとの保存だけ）
+    await p.click('#btnStart'); const crash = await p.evaluate(() => { damagePlayer = () => 0; enemies = []; run.shards = 60; const n0 = localStorage.getItem(RUN_KEY); for (let i = 0; i < 9 * 60; i++) { update(1 / 60); if (run.pendingLv) run.pendingLv = 0; } const n1 = JSON.parse(localStorage.getItem(RUN_KEY)).run.rev; for (let i = 0; i < 3 * 60; i++) update(1 / 60); return [n1, JSON.parse(localStorage.getItem(RUN_KEY)).run.rev, JSON.stringify([localStorage.getItem(SAVE_KEY), localStorage.getItem(RUN_KEY)])]; });
+    await p.evaluate(() => { endRun('retreat'); }); await p.evaluate(s => { window.suspend = () => {}; run = null; const [a, b] = JSON.parse(s); localStorage.setItem(SAVE_KEY, a); localStorage.setItem(RUN_KEY, b); }, crash[2]); await reopen(); const cr = [await m()]; await p.click('#btnAgain'); await p.evaluate(() => { run.shards += 5; endRun('retreat'); $('btnResBack').click(); }); cr.push(await m());
+    check('中断: 知らせなしで落ちても、10秒ごとの保存から続き、欠片は二重に増えない', crash[1] > crash[0] && J(cr) === '[[525,2],[530,2]]', J([crash[0], crash[1], cr]));
+    // カード・強化・主・力尽きたとき
+    await p.click('#btnStart'); const cards0 = await p.evaluate(() => { enemies = []; run.pendingLv = 1; openLevelUp(); return [...document.querySelectorAll('#cards .n')].map(v => v.textContent).join(); }); await reopen(); await p.click('#btnAgain'); await reopen(); await p.click('#btnAgain'); await p.click('#btnResume'); await p.waitForFunction(() => state === 'levelup'); const cards1 = await p.evaluate(() => [...document.querySelectorAll('#cards .n')].map(v => v.textContent).join()); await p.evaluate(() => { chooseCard(0); });
+    check('中断: 閉じて開き直しても、カードは引き直せない', cards0 === cards1 && cards0.split(',').length === 3, J([cards0, cards1]));
+    const up = await p.evaluate(() => { const hp = player.maxHp; openPause(); $('btnLeave').click(); const at = [state, $('btnAgain').offsetParent !== null, !!map]; meta.shards = 5000; renderBase(); [...document.querySelectorAll('.up')].find(u => u.textContent.includes('生命の灯')).querySelector('button').click(); $('btnAgain').click(); computeStats(); const kept = player.maxHp === hp; endRun('retreat'); $('btnResBack').click(); $('btnStart').click(); const next = player.maxHp > hp; endRun('retreat'); $('btnResBack').click(); return [at, kept, next]; });
+    check('中断: 一時停止から灯台へ戻って続けられる。その間に買った強化は、次の挑戦から効く', J(up) === '[["base",true,false],true,true]', J(up));
+    const boss = []; for (const [k, fn] of [['眠っている', () => {}], ['戦っている', () => { wakeBoss(); bossRef.hp *= 0.5; }], ['倒した', () => { wakeBoss(); hitEnemy(bossRef, 1e6); enemies = enemies.filter(e => e.hp > 0); }]]) { await p.click('#btnStart'); const a = await p.evaluate(f => { run.floor = 5; startFloor(); run.pendingLv = 0; (0, eval)('(' + f + ')')(); run.pendingLv = 0; window.update = () => {}; return [bossAwake, bossRef.hp > 0 ? +(bossRef.hp / bossRef.maxHp).toFixed(2) : 0, !!map.stairs]; }, String(fn)); await reopen(); await p.click('#btnAgain'); const b = await p.evaluate(() => [bossAwake, bossRef ? +(bossRef.hp / bossRef.maxHp).toFixed(2) : 0, !!map.stairs, !$('bossWrap').classList.contains('hidden'), bossRef?.state ?? 'なし', bgmScene()]); boss.push(J(a) === J(b.slice(0, 3)) ? b.slice(3).join('/') : J([k, a, b])); await p.evaluate(() => { endRun('retreat'); $('btnResBack').click(); }); }
+    check('中断: 主の階でも、眠っている・戦っている・倒した後のどれも、そのまま続く', J(boss) === '["false/sleep/z1","true/walk/boss","false/なし/z1"]', J(boss));
+    await p.click('#btnStart'); await p.evaluate(() => { damagePlayer = window.damagePlayer; player.hp = 0; die(); }); const d0 = await m(); await reopen(); const dead = await p.evaluate(() => [$('again').classList.contains('hidden'), localStorage.getItem(RUN_KEY)]); check('中断: 力尽きた直後に閉じても、続きにはならない（倒れたことを無かったことにできない）', J(dead) === '[true,null]' && (await m())[1] === d0[1] + 1, J([dead, d0, await m()]));
+    // 新しく潜るのは2回押し
+    await p.click('#btnStart'); await p.evaluate(() => { run.shards = 10; }); await reopen(); const m0 = await m(), id0 = await p.evaluate(() => again.run.id); await p.click('#btnStart'); const one = await p.evaluate(() => [state, $('btnStart').textContent, !!again]); await p.click('#btnStart'); const two = await p.evaluate(id => [state, run.id !== id, JSON.parse(localStorage.getItem(RUN_KEY)).run.id === run.id], id0); check('中断: 途中の挑戦があるとき、新しく潜るには2回押す。欠片は残る', J(one) === '["base","途中をやめて潜る？",true]' && J(two) === '["play",true,true]' && (await m())[0] === m0[0], J([one, two, m0, await m()])); await p.evaluate(() => { endRun('retreat'); $('btnResBack').click(); });
+    // どの画面から閉じても続く
+    const from = []; for (const s of ['bag', 'road', 'pause', 'play']) { await p.click('#btnStart'); await p.evaluate(s => { enemies = []; if (s === 'bag') openBag(); if (s === 'pause') openPause(); if (s === 'road') { onStairs = true; openRoads(); } }, s); await reopen(); await p.click('#btnAgain'); await p.click('#btnResume'); from.push(await p.evaluate(() => `${state}${['bag', 'road', 'levelup', 'base', 'result'].some(k => !$(k).classList.contains('hidden')) ? '×' : ''}`)); await p.evaluate(() => { endRun('retreat'); $('btnResBack').click(); }); }
+    check('中断: バッグや道を開いたまま閉じても、続きはふつうに始まる', from.join() === 'play,play,play,play', from.join());
+    // こわれた保存・知らない敵や装備
+    const broken = []; for (const f of [s => '{こわれた', s => J_(Object.assign(s, { v: 9 })), s => J_(Object.assign(s, { map: { ...s.map, t: 'AAAA' } })), s => J_(Object.assign(s, { map: { ...s.map, road: 'なぞの道' } })), s => { s.player.hp = 0; return J_(s); }, s => { delete s.player.eq; s.enemies = null; return J_(s); }]) {
+      await p.click('#btnStart'); await reopen(); await p.evaluate(src => { const J_ = JSON.stringify, f = (0, eval)('(' + src.replace(/J_/g, 'JSON.stringify') + ')'); localStorage.setItem(RUN_KEY, f(JSON.parse(localStorage.getItem(RUN_KEY)))); }, String(f)); await reopen(); const has = await p.evaluate(() => $('btnAgain').offsetParent !== null); if (has) await p.click('#btnAgain'); const r = await p.evaluate(() => [state, $('btnStart').textContent, $('base').classList.contains('hidden')]); await p.click('#btnStart'); broken.push(J(r) === '["base","迷宮に潜る",false]' && (await p.evaluate(() => { endFall(); const t = run.time; return new Promise(ok => setTimeout(() => ok(state !== 'base' && run.time > t), 150)); })) ? 'ok' : J(r)); await p.evaluate(() => { endRun('retreat'); $('btnResBack').click(); }); }
+    check('中断: 保存がこわれていても、止まらずに新しく潜れる', broken.every(v => v === 'ok'), J(broken));
+    await p.click('#btnStart'); const odd = await p.evaluate(() => { enemies[2].hp = 0; const dead = packRun().enemies.length === enemies.length - 1; enemies.splice(2, 1); const s = packRun(), n = s.enemies.length; s.enemies[0].type = 'むかしの敵'; s.player.eq.weapon.special = 'むかしの効果'; s.player.skills.old = 3; s.player.pair = 'old'; delete s.player.forge; resumeRun(s); const o = [dead && enemies.length === n - 1, player.eq.weapon.special, player.pair, player.forge.weapon, state]; resume(); update(1 / 60); render(0, 1 / 60); endRun('retreat'); $('btnResBack').click(); return o; });
+    check('中断: 前の版の保存に、今は無い敵や効果があっても続けられる', J(odd) === '[true,null,null,0,"pause"]', J(odd)); await c.close();
+    // ページが新しくなったとき（claude.hot）: 灯台をはさまず、一時停止で続きへ。端末に保存できなくても、渡された中身から続く
+    const hot = []; for (const noStore of [false, true]) { const ch = await browser.newContext(); let kept = null; await ch.exposeFunction('__keep', s => { kept = s; }); await ch.exposeFunction('__give', () => kept); await ch.addInitScript(SIG); await ch.addInitScript(no => { if (no) for (const k of ['getItem', 'setItem', 'removeItem']) Storage.prototype[k] = () => { throw new Error('no'); }; let fn = null; window.claude = { hot: { snapshot: f => { fn = f; }, ready: async f => { const d = await window.__give(); f(d ? JSON.parse(d) : undefined); } } }; window.__snap = () => window.__keep(JSON.stringify(fn())); }, noStore);
+      const q = await openGame(ch); await q.click('#btnStart'); const s0 = await q.evaluate(async () => { window.update = () => {}; run.floor = 9; startFloor('dark'); run.shards = 50; player.hp = 61; await __snap(); return sig(); }); await reopen(q); await q.waitForTimeout(150); const s1 = await q.evaluate(() => [sig(), state, $('base').classList.contains('hidden')]); hot.push(same(s0, s1[0]), s1[1], s1[2]); await q.evaluate(async () => { endRun('retreat'); await __snap(); }); await reopen(q); hot.push(await q.evaluate(() => state + ($('again').classList.contains('hidden') ? '' : '×'))); await ch.close(); }
+    check('中断: ページが新しくなっても、灯台をはさまずに同じ所から続く。端末に保存できないときも続く', J(hot) === '["ok","pause",true,"base","ok","pause",true,"base"]', J(hot));
+    // 2台: スマホの続きをPCで。戻ってきたスマホはPCの続きに追いつき、PCで終えたらスマホからも消える。欠片は1回ぶん
+    {
+      let save = null, runDoc = null, big = 0; const device = async () => { const x = await browser.newContext(); await x.exposeFunction('__get', k => (k.endsWith('/run') ? runDoc : save)); await x.exposeFunction('__set', (k, o) => { if (k.endsWith('/run')) { runDoc = o; big = Math.max(big, J(o).length); } else save = o; }); await x.addInitScript(SIG); await x.addInitScript(() => { window.claude = { use: async n => (n === 'user' ? { id: async () => 'u1' } : { doc: k => ({ get: async () => { const v = await __get(k); return { exists: !!v, data: () => v, metadata: { fromCache: false } }; }, set: async o => { for (const v of Object.values(o)) if (k.endsWith('/run') && typeof v === 'object') throw new Error('入れ子'); await __set(k, o); } }) }) }; let hid = false; Object.defineProperty(document, 'hidden', { get: () => hid }); window.__hide = v => { hid = v; document.dispatchEvent(new Event('visibilitychange')); }; }); return openGame(x); };
+      const phone = await device(), pc = await device(), w = (q, ms = 250) => q.waitForTimeout(ms), quietly = q => q.evaluate(() => { window.update = () => {}; }); await phone.click('#btnStart'); await quietly(phone); const a = await phone.evaluate(() => { run.floor = 6; startFloor('altar'); run.shards = 200; player.hp = 70; openPause(); __hide(true); return sig(); }); await w(phone);
+      await pc.reload(); await w(pc, 400); const see = await pc.evaluate(() => [$('btnAgain').offsetParent !== null, $('againText').textContent.includes('地下 6階'), meta.shards]); await pc.click('#btnAgain'); await quietly(pc); const b = await pc.evaluate(() => sig()); await pc.evaluate(() => { resume(); run.shards += 30; player.x = map.stairs.x; player.y = map.stairs.y; onStairs = true; descend('dark'); __hide(true); }); await w(pc);
+      const pcAt = await pc.evaluate(() => sig()); await phone.evaluate(() => __hide(false)); await w(phone, 400); const caught = await phone.evaluate(() => [sig(), state, meta.shards]); await phone.evaluate(() => __hide(true)); await w(phone);
+      await pc.evaluate(() => __hide(false)); await w(pc, 400); await pc.evaluate(() => { run.shards += 7; endRun('retreat'); $('btnResBack').click(); }); await w(pc); await phone.evaluate(() => __hide(false)); await w(phone, 400); const end = await phone.evaluate(() => [state, $('again').classList.contains('hidden')]); await phone.reload(); await w(phone, 400); const total = await phone.evaluate(() => [meta.shards, meta.runs, $('again').classList.contains('hidden')]), bonus = await pc.evaluate(() => meta.shards);
+      check('中断: スマホの続きが、PCの灯台にも出て、同じ所から遊べる', see[0] && see[1] && see[2] === 200 && same(a, b) === 'ok', J([see, same(a, b)]));
+      check('中断: スマホに戻ると、PCで進んだ所に追いつく。PCで終えると、スマホの続きも消える', same(pcAt, caught[0]) === 'ok' && caught[1] === 'pause' && J(end) === '["base",true]' && total[2], J([same(pcAt, caught[0]), caught.slice(1), end, total]));
+      const steps = 3 * 7; check('中断: 2台で続けても、欠片と挑戦の数は1回ぶん', total[0] === 200 + 30 + steps + 7 && total[1] === 1 && bonus === total[0] && save.shards === total[0] && save.runs === 1, J([total, bonus, save.shards, save.runs]));
+      check('中断: アカウントに送る中身は、入れ子のない1つの文書で、100KB以内', big > 3000 && big < 100000, `${(big / 1024).toFixed(0)}KB`); await phone.context().close(); await pc.context().close();
+    }
+    // 灯台の「続きから」と、一時停止の4つのボタンが、どの画面でも開いてすぐ見える
+    const fit27 = []; for (const [width, height] of [[1280, 720], [844, 390], [390, 844], [360, 640]]) { const cb = await browser.newContext({ viewport: { width, height } }), b = await openGame(cb); fit27.push(await b.evaluate(() => { const bad = []; startRun(); input.mode = innerWidth < 900 ? 'touch' : 'mouse'; applyInputMode(); run.floor = 128; player.lv = 128; Object.assign(player.skills, { bolt: 3 }); player.eq.weapon.kind = '大剣'; syncSlots(); run.time = 60 * 128; openPause(); const see = (e, n) => { const a = e.getBoundingClientRect(); if (!a.width || a.top < 0 || a.bottom > innerHeight || a.left < 0 || a.right > innerWidth || e.scrollWidth > e.clientWidth + 1) bad.push(n); }; for (const id of ['btnResume', 'btnLeave', 'btnGiveUp']) see($(id), id); $('btnLeave').click(); see($('btnAgain'), '続きから'); if ($('againText').scrollWidth > $('againText').clientWidth + 1 || document.documentElement.scrollWidth > innerWidth) bad.push('横にはみ出す'); $('btnStart').click(); const s = $('btnStart').getBoundingClientRect(), q = document.querySelector('.purse').getBoundingClientRect(); if (s.left < q.left || s.right > q.right + 1 || document.querySelector('.startrow .snd').getBoundingClientRect().left < q.left) bad.push('2回目の字がはみ出す'); return bad.join() || 'ok'; })); await cb.close(); }
+    check('中断: 「続きから」と一時停止のボタンが、PC・スマホ横・スマホ縦のどれでも、開いてすぐ見える', fit27.every(v => v === 'ok'), J(fit27));
+  }
+
+  // 28. 効果の絵: 届いた絵の大きさ・技ごとに出る絵・当たる範囲との一致・手に持つ武器・主の登場と最期・階を下りる場面・札・灯台の景色・遊びの結果が変わらないこと
+  {
+    const c = await browser.newContext({ viewport: { width: 900, height: 700 } }), p = await openGame(c); await p.waitForTimeout(500);
+    // 絵の大きさと中身。画面の外で PNG をほどいて、点を直接見る
+    const png28 = f => {
+      const b = fs.readFileSync(path.join(__dirname, '..', 'art', f)), w = b.readUInt32BE(16), h = b.readUInt32BE(20), type = b[25], dat = []; let pal = null, trns = null;
+      for (let i = 8; i < b.length;) { const n = b.readUInt32BE(i), k = b.toString('latin1', i + 4, i + 8), d = b.subarray(i + 8, i + 8 + n); if (k === 'IDAT') dat.push(d); if (k === 'PLTE') pal = d; if (k === 'tRNS') trns = d; i += 12 + n; }
+      const ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[type], raw = require('zlib').inflateSync(Buffer.concat(dat)), st = w * ch, out = Buffer.alloc(st * h); if (b[24] !== 8 || b[28]) throw new Error(f + ' は8ビットの PNG ではない');
+      for (let y = 0; y < h; y++) { const t = raw[y * (st + 1)]; for (let x = 0; x < st; x++) { const v = raw[y * (st + 1) + 1 + x], A = x >= ch ? out[y * st + x - ch] : 0, B = y ? out[(y - 1) * st + x] : 0, C = x >= ch && y ? out[(y - 1) * st + x - ch] : 0, q = A + B - C, pa = Math.abs(q - A), pb = Math.abs(q - B), pc = Math.abs(q - C); out[y * st + x] = v + (t === 1 ? A : t === 2 ? B : t === 3 ? (A + B) >> 1 : t === 4 ? (pa <= pb && pa <= pc ? A : pb <= pc ? B : C) : 0); } }
+      const at = (x, y) => { const i = (y * w + x) * ch; if (type === 3) { const k = out[i]; return [pal[k * 3], pal[k * 3 + 1], pal[k * 3 + 2], trns && k < trns.length ? trns[k] : 255]; } return ch === 4 ? [...out.subarray(i, i + 4)] : ch === 3 ? [...out.subarray(i, i + 3), 255] : [out[i], out[i], out[i], ch === 2 ? out[i + 1] : 255]; };
+      return { w, h, at };
+    };
+    const SH = await p.evaluate(() => SHEETS), size = [], soft = [], empty = [], bleed = [], grey = [], GREY = ['fx_slash', 'fx_sweep', 'fx_stab', 'fx_ring', 'fx_whirl', 'fx_pull', 'fx_warn', 'fx_warn_line', 'fx_beam', 'fx_mark', 'fx_powder'], far = {};
+    const more = { ...Object.fromEntries(['boss1_golem', 'boss2_mother', 'boss3_crab', 'boss4_archbishop', 'boss6_dark'].map(k => [k + '_down', { n: 4, w: 192, h: 192 }])), boss5_fallen_down: { n: 4, w: 128, h: 128 }, player_body: { n: 10, w: 64, h: 64 }, player_front_body: { n: 7, w: 64, h: 64 }, player_back_body: { n: 7, w: 64, h: 64 }, player_walk: { n: 8, w: 64, h: 64 }, player_front_walk: { n: 8, w: 64, h: 64 }, player_back_walk: { n: 8, w: 64, h: 64 }, obj_stairs2: { n: 4, w: 96, h: 96 }, ui_mapmarks: { n: 7, w: 12, h: 12 }, bg_tower: { n: 1, w: 208, h: 176 }, bg_beam: { n: 1, w: 320, h: 80 }, bg_waves: { n: 1, w: 640, h: 160 }, ui_banner: { n: 1, w: 320, h: 128 }, icon_status_paralysis: { n: 1, w: 32, h: 32 }, icon_status_darkness: { n: 1, w: 32, h: 32 } };
+    for (const [k, d] of Object.entries({ ...SH, ...more })) {
+      const im = png28(k + '.png'), rows = k === 'fx_shots' ? 4 : 1; if (im.w !== d.w * d.n || im.h !== d.h * rows) { size.push(`${k} ${im.w}×${im.h}`); continue; }
+      let semi = 0, colored = 0; for (let r = 0; r < rows; r++) for (let n = 0; n < d.n; n++) { let count = 0, R = 0; for (let y = 0; y < d.h; y++) for (let x = 0; x < d.w; x++) { const [cr, cg, cb, a] = im.at(n * d.w + x, r * d.h + y); if (a && a < 255) semi++; if (!a) continue; count++; if (Math.max(cr, cg, cb) - Math.min(cr, cg, cb) > 6) colored++; R = Math.max(R, Math.hypot(x + 0.5 - d.w / 2, y + 0.5 - d.h / 2)); } if (!count) empty.push(`${k}の${n + 1}コマ目`); far[k] = Math.max(far[k] || 0, R); }
+      if (semi) soft.push(k + ' ' + semi); if (GREY.includes(k) && colored) grey.push(k + ' ' + colored);
+    }
+    check('効果の絵: 大きさとコマの数が一覧どおりで、空のコマが無い', size.length === 0 && empty.length === 0, [...size, ...empty].join(' / ') || Object.keys({ ...SH, ...more }).length + '枚');
+    check('効果の絵: 粒がはっきりしていて（半透明の点が無い）、色をかけて使う絵は白と灰だけ', soft.length === 0 && grey.length === 0, [...soft, ...grey].join(' / '));
+    const off = Object.entries({ fx_slash: 70, fx_sweep: 84, fx_slam: 84, fx_blast: 60, fx_ring: 76, fx_whirl: 88, fx_warn: 88, fx_powder: 76, fx_shock: 76 }).filter(([k, r]) => SH[k].r !== r || far[k] < r * 0.85 || far[k] > r * 1.2).map(([k]) => `${k} ${far[k].toFixed(0)}`);
+    check('効果の絵: 描いてある広さが、当たる範囲に合わせる基準（r）と合っている', off.length === 0, off.join(' / '));
+
+    // 技ごとに、どの絵が出るか。描いた絵の名前を集める
+    await p.evaluate(() => {
+      window.__upd = update; window.update = () => {}; input.mode = 'touch';
+      window.seen = []; const org = stamp; stamp = (k, n, x, y, o = {}) => { const r = org(k, n, x, y, o); if (r) seen.push({ k, n, x, y, ...o }); return r; };
+      window.home = (w = '片手剣', f = 7) => { startWeapon = w; startRun(); endFall(); run.floor = f; startFloor(); run.pendingLv = 0; gainXp = () => {}; const r = map.rooms.slice(1).sort((a, b) => b.w * b.h - a.w * a.h)[0]; player.x = (r.cx + 0.5) * TILE; player.y = (r.cy + 0.5) * TILE; camX = player.x; camY = player.y; enemies = []; player.face = 0; player.iframes = 1e9; computeStats(); input.atk = false; input.vx = input.vy = 0; for (const k in player.cds) player.cds[k] = 0; };
+      window.put = (k, dx, dy, o = {}) => { const e = Object.assign(makeEnemy(k, player.x + dx, player.y + dy, run.floor), { aggro: true, cd: 99, ai: 'none', maxHp: 1e6, hp: 1e6 }, o); enemies.push(e); return e; };
+      window.step = (n, dt = 1 / 60) => { const s = new Set(); for (let i = 0; i < n; i++) { __upd(dt); seen.length = 0; render(run.time * 1000, dt); for (const v of seen) s.add(v.k); } return s; };
+    });
+    const show = await p.evaluate(() => {
+      const o = {}, has = (name, s, ...want) => { const no = want.filter(k => !s.has(k)); if (no.length) o[name] = no.join(','); };
+      for (const [w, k] of [['短剣', 'fx_stab'], ['片手剣', 'fx_slash'], ['大剣', 'fx_sweep']]) { home(w); player.stats.crit = 0; put('ghoul', 44, 0); swing(); const s = step(14); has(w, s, k, 'fx_hit', 'held'); if (!s.has('fx_hit')) o[w + 'の様子'] = [fx.length, 1e6 - enemies[0]?.hp, player.stats.crit, state, [...s].join()].join(' '); if (['fx_stab', 'fx_slash', 'fx_sweep'].some(q => q !== k && s.has(q))) o[w + 'の余分'] = [...s].join(','); }
+      home('戦斧'); put('ghoul', 44, 0); input.atk = true; has('戦斧のため', step(30), 'fx_warn'); step(30); input.atk = false; has('戦斧', step(20), 'fx_slam', 'fx_crack');
+      home(); player.stats.crit = 1; put('ghoul', 44, 0); swing(); has('会心', step(8), 'fx_crit');
+      home(); put('ghoul', 44, 0, { hp: 1 }); swing(); has('撃破', step(20), 'fx_ash');
+      for (const [k, ...want] of [['whirl', 'fx_whirl'], ['dash', 'fx_dust'], ['bolt', 'fx_bolt', 'fx_blast'], ['thunder', 'fx_thunder'], ['orbit', 'fx_orb'], ['bind', 'fx_shade', 'fx_pin'], ['shield', 'fx_shield'], ['vow', 'fx_vow']]) { home(); put('ghoul', 70, 0); player.skills[k] = 3; syncSlots(); useSkill(k); has(k, step(60), ...want); }
+      home(); player.hp = 10; drops.push({ x: player.x, y: player.y, potion: true, t: 1 }); has('回復薬', step(10), 'fx_heal');
+      home(); fx.push({ k: 'lvup', x: player.x, y: player.y, t: 0, max: 0.8 }); has('レベルアップ', step(10), 'fx_levelup');
+      home(); player.skills.dash = 1; player.evo.dash = 1; hazards.push({ k: 'trail', x: player.x, y: player.y, r: 24, t: 0, max: 2, mult: 0 }); hazards.push({ k: 'waxPool', x: player.x + 40, y: player.y, r: 46, t: 0, max: 4, next: 9, dmg: 0 }); const q = put('ghoul', 60, 30); q.fire = { t: 3, next: 9, mult: 0 }; has('火', step(4), 'fx_flame_teal', 'fx_wax', 'fx_flame');
+      home(); pullEnemies(120); has('引き寄せ', step(6), 'fx_pull'); home(); riposte(0); has('はじき返し', step(6), 'fx_parry', 'fx_sweep');
+      home(); drops.push({ x: player.x + 50, y: player.y, item: Object.assign(makeItem(9), { rarity: 'legend' }), t: 1 }); has('珍しい装備', step(3), 'fx_beam');
+      home('短剣'); put('sentinel', 60, 0, { ai: 'sentinel', elite: true }); const e = put('ghoul', -60, 0); e.ai = 'windup'; e.state = 'wind'; e.st = 9; seen.length = 0; render(0, 0); const marks = new Set(seen.filter(v => v.k === 'fx_mark').map(v => v.n)); if (marks.size !== 3) o.向きの印 = [...marks].join(); has('精鋭', new Set(seen.map(v => v.k)), 'fx_elite');
+      home(); map.stairs = { x: player.x + 60, y: player.y }; const org = ctx.drawImage, used = new Set(); ctx.drawImage = function (im, ...a) { used.add(im); return org.call(this, im, ...a); }; enemyShot(put('caster', 90, 0), Math.PI, 1, 0); eshots.push({ ...eshots[0], chain: enemies[0], x: player.x + 20, lift: 0 }); render(0, 0); delete ctx.drawImage; for (const k of ['obj_stairs2', 'fx_shots', 'fx_chain']) if (!used.has(ART[k])) o[k] = '出ない';
+      return o;
+    });
+    check('効果の絵: 武器・スキル・敵の技・落とし物のどれも、それぞれの絵で描く', Object.keys(show).length === 0, J(show));
+    const look = await p.evaluate(() => {
+      const o = {}; for (const [k, want, set] of [['beetle', 'fx_blast', e => { e.ai = 'beetle'; }], ['jelly', 'fx_shock', e => { e.ai = 'jelly'; e.cd = 0; }], ['moth', 'fx_powder', e => { e.ai = 'moth'; e.cd = 0; }]]) { home(); const e = put(k, 55, 0); set(e); const s = step(70); if (!s.has('fx_warn') || !s.has(want)) o[k] = [...s].join(); }
+      for (const [f, pat, want] of [[5, 'slam', 'fx_slam'], [20, 'waterPillar', 'fx_pillar'], [30, 'shadowArms', 'fx_arm'], [25, 'spin', 'fx_whirl']]) { home('片手剣', f); const b = bossRef; enemies = [b]; player.x = b.x - 150; player.y = b.y + 60; wakeBoss(); const real = bossNextPattern; for (let i = 0; i < 6; i++) { b.state = 'walk'; b.cd = 99; real(b); if (b.pattern === pat) break; hazards = []; } const s = step(100); if (b.pattern !== pat || !s.has('fx_warn') || !s.has(want)) o[pat] = [b.pattern, ...s].join(); }
+      // 予告の輪と、決まった時の絵の大きさは、当たる範囲と同じ
+      home(); const h = circleHazard(player.x + 90, player.y, 66, 0.2, 0); seen.length = 0; render(0, 0); const ring = seen.find(v => v.k === 'fx_warn'); o.ring = +(ring.s * SHEETS.fx_warn.r).toFixed(1); step(14); const sl = seen.find(v => v.k === 'fx_slam'); o.slam = sl && +(sl.s * SHEETS.fx_slam.r).toFixed(1);
+      { home(); explodeAt(player.x, player.y, 60, 0); __upd(0.1); const order = [], org = ctx.drawImage, st = stamp; stamp = (k, ...a) => { order.push(k); return st(k, ...a); }; ctx.drawImage = function (im, ...a) { if (im === ART.player_body) order.push('灯守り'); return org.call(this, im, ...a); }; render(0, 0); delete ctx.drawImage; stamp = st; o.hide = order.indexOf('fx_blast') >= 0 && order.indexOf('fx_blast') < order.indexOf('灯守り'); }
+      home('片手剣'); swing(); render(0, 0); const cut = seen.filter(v => v.k === 'fx_slash').pop(); o.cut = cut && +(cut.s * SHEETS.fx_slash.r - STYLES.片手剣.range * player.stats.range).toFixed(1); return o;
+    });
+    check('効果の絵: 敵と主の技は、予告の輪の後に、技に合った絵が出る', !Object.keys(look).some(k => !['ring', 'slam', 'cut', 'hide'].includes(k)), J(look));
+    check('効果の絵: 予告・衝撃・斬撃の大きさは、当たる範囲と同じ', look.ring === 66 && look.slam === 66 && look.cut === 0, J([look.ring, look.slam, look.cut]));
+
+    check('効果の絵: 大きな炎は灯守りより奥に描き、灯守りを隠さない', look.hide === true, J(look.hide));
+
+    // 手に持つ武器
+    const arm = await p.evaluate(() => {
+      const o = {}, held = () => { seen.length = 0; render(0, 0); return seen.find(v => v.k === 'held'); };
+      o.kinds = ['短剣', '片手剣', '戦斧', '大剣'].map(w => { home(w); return held()?.n; }).join('');
+      home('大剣'); const deg = v => Math.round((v?.a ?? NaN) * 180 / Math.PI), a0 = deg(held()); swing(); const arc = []; for (let i = 0; i < 16; i++) { __upd(1 / 60); arc.push(deg(held())); } o.rest = a0; o.up = arc[2]; o.top = Math.min(...arc.slice(6, 12)); o.end = arc[14]; // かつぐ → 振りかぶる → 上から下へ
+      home('片手剣'); player.face = 0; const r = held(); player.face = Math.PI; const l = held(); o.flip = r.x - player.x + (l.x - player.x) === 0 && r.a === -l.a && !r.fx && l.fx === true;
+      home(); player.eq.weapon = null; o.none = held() === undefined;
+      home(); player.moving = true; const frames = new Set(); const org = ctx.drawImage; ctx.drawImage = function (im, sx, ...a) { if (im === ART.player_walk) frames.add(sx / 64); return org.call(this, im, sx, ...a); }; for (let i = 0; i < 24; i++) { player.walk = i * 0.25 + 0.01; drawPlayer(0); } delete ctx.drawImage; o.walk = [...frames].join('');
+      // 武器を振り始めた時のコマは、どの向きでも、手の位置が枠の中にある
+      o.hands = Object.entries(HAND).every(([k, v]) => v.length === ART[k].width / 64 && v.every(([x, y]) => x > 0 && x < 64 && y > 0 && y < 64)) && Object.entries(WALK_HAND).every(([, v]) => v.length === 8);
+      return o;
+    });
+    check('手に持つ武器: 4種とも違う絵を持ち、素手なら何も持たない', arm.kinds === '0123' && arm.none, J([arm.kinds, arm.none]));
+    check('手に持つ武器: 大剣は肩にかつぎ、振ると上から下へ回る。左を向けば裏返る', arm.rest === -118 && arm.up === -30 && arm.top < -40 && arm.end > 20 && arm.flip, J(arm));
+    check('手に持つ武器: 歩きは8コマで、手の位置がコマの数だけある', arm.walk === '01234567' && arm.hands, J([arm.walk, arm.hands]));
+
+    // 主の登場と最期
+    const boss = await p.evaluate(() => {
+      const o = {}; home('片手剣', 10); const b = bossRef; enemies = [b]; player.x = b.x; player.y = b.y + 260; camX = player.x; camY = player.y; wakeBoss(); b.ai = 'none'; b.cd = 99; b.spd = 0; o.red = $('banner').classList.contains('boss'); const y0 = camY; for (let i = 0; i < 60; i++) render(i * 16, 1 / 60); o.near = y0 - camY > 60; for (let i = 0; i < 90; i++) render(i * 16, 1 / 60); o.back = Math.abs(camY - player.y) < 3;
+      run.pendingLv = 1; b.hp = 1; player.x = b.x; player.y = b.y + b.r + 40; camX = player.x; camY = player.y; player.stats.atk = 100; hitEnemy(b, 1); const at = [], org = ctx.drawImage; let now = 0; ctx.drawImage = function (im, sx, ...a) { if (im === ART.boss2_mother_down) at.push([Math.round(sx / 192), +now.toFixed(2)]); return org.call(this, im, sx, ...a); };
+      let opened = null; for (let i = 0; i < 200; i++) { __upd(1 / 60); now += 1 / 60; render(now * 1000, 1 / 60); if (state === 'levelup' && opened === null) { opened = now; break; } } delete ctx.drawImage; o.frames = [...new Set(at.map(v => v[0]))].join(''); o.opened = +opened?.toFixed(1); o.light = seen.length > 0; show('levelup', false); state = 'play'; run.pendingLv = 0;
+      home(); run.pendingLv = 1; put('ghoul', 44, 0, { hp: 1 }); player.stats.atk = 100; swing(); __upd(1 / 60); o.soon = state === 'levelup'; show('levelup', false); state = 'play'; run.pendingLv = 0;
+      const keep = ART.boss2_mother_down; delete ART.boss2_mother_down; home('片手剣', 10); bossRef.hp = 1; enemies = [bossRef]; wakeBoss(); run.pendingLv = 1; player.stats.atk = 100; hitEnemy(bossRef, 1); for (let i = 0; i < 3; i++) __upd(1 / 60); o.plain = state === 'levelup'; ART.boss2_mother_down = keep; show('levelup', false); state = 'play'; run.pendingLv = 0;
+      return o;
+    });
+    check('主の登場: 画面が主の方へ寄ってから戻り、名前は赤黒い札で出る', boss.red && boss.near && boss.back, J([boss.red, boss.near, boss.back]));
+    check('主の最期: 4コマで崩れてから、能力カードを出す（ふつうの敵と、絵が無いときは、すぐに出す）', boss.frames === '0123' && boss.opened > 1.5 && boss.opened < 2.2 && boss.soon && boss.plain, J(boss));
+
+    // 階を下りる場面
+    const fall = await p.evaluate(async () => {
+      const o = {}, sleep = ms => new Promise(r => setTimeout(r, ms)), pick = () => getComputedStyle($('fall')).getPropertyValue('--m').trim(), shown = () => !$('fall').classList.contains('hidden'); window.update = __upd; home();
+      const go = f => { run.floor = f - 1; map.stairs = { x: player.x, y: player.y }; onStairs = true; descend('plain'); }; go(8); o.on = shown() && pick() === '0'; const t0 = run.time, hp = player.hp; await sleep(300); o.stop = run.time === t0; await sleep(1300); o.off = !shown() && run.time > t0;
+      go(13); o.two = pick(); endFall(); go(24); o.three = pick(); endFall(); go(15); o.boss = pick(); input.queue.push(0); $('fall').dispatchEvent(new PointerEvent('pointerdown')); o.skip = !shown() && !input.queue.length; const t1 = run.time; await sleep(200); o.run = run.time > t1;
+      go(9); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', repeat: true })); o.hold = shown(); window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); o.key = !shown(); window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' })); window.update = () => {}; return o;
+    });
+    check('階を下りる場面: 区域と主の間で絵が変わり、見せている間は迷宮が止まる', fall.on && fall.stop && fall.off && fall.two === '1' && fall.three === '2' && fall.boss === '3', J(fall));
+    check('階を下りる場面: 押せば飛ばせる（押しっぱなしの移動キーでは消えない）', fall.skip && fall.run && fall.hold && fall.key, J(fall));
+    { const q = await c.newPage(); await q.emulateMedia({ reducedMotion: 'reduce' }); await q.goto(pathToFileURL(PAGE).href); await q.waitForTimeout(500); const calm = await q.evaluate(() => { startRun(); return $('fall').classList.contains('hidden') && !fallUntil; }); check('階を下りる場面: 動きを減らす設定なら出さない', calm); await q.close(); }
+
+    // 札・ボタン・小地図・灯台
+    const hud = await p.evaluate(() => {
+      const o = {}; home(); showBanner('地下 7階', ''); const r = $('banner').querySelector('.sign').getBoundingClientRect(); o.plate = r.width >= 320 && r.bottom < innerHeight * 0.45 && getComputedStyle($('banner').querySelector('.sign')).backgroundImage.includes('ui_banner'); $('bossWrap').classList.remove('hidden'); showBanner('主', '主', true); { const a = $('banner').querySelector('.sign').getBoundingClientRect(), b = $('bossWrap').getBoundingClientRect(); o.low = a.top >= b.bottom && a.bottom < innerHeight * 0.42; o.at = [a.top, a.bottom, b.top, b.bottom, innerHeight].map(Math.round).join(); } $('bossWrap').classList.add('hidden');
+      map.stairs = { x: player.x, y: player.y }; onStairs = true; updateHud(true); o.free = !$('stairsBox').classList.contains('busy'); put('ghoul', 120, 0); updateHud(true); o.busy = $('stairsBox').classList.contains('busy') && !$('stairsBox').classList.contains('hidden') && !$('stairsBtn').disabled; enemies = []; updateHud(true); o.again = !$('stairsBox').classList.contains('busy');
+      const used = [], org = mctx.drawImage; mctx.drawImage = function (im, sx, ...a) { if (im === ART.ui_mapmarks) used.push(sx / 12); return org.call(this, im, sx, ...a); }; map.explored.fill(1); map.spot = { k: 'forge', x: player.x, y: player.y }; map.chests = [{ x: player.x, y: player.y, open: false }]; miniT = 0; drawMini(1); delete mctx.drawImage; o.marks = used.join('');
+      return o;
+    });
+    check('階の札: 上のほうに札の絵で出し、主の名前は、主のHPの棒のすぐ下に出す（どちらも画面の真ん中には重ねない）', hud.plate && hud.low, J(hud));
+    check('階段のボタン: 気づいた敵が近い間だけ薄くなり、押せるまま', hud.free && hud.busy && hud.again, J(hud));
+    check('小地図: 宝箱・鍛冶台・階段・自分を、印の絵で描く', hud.marks === '2410', hud.marks);
+    const sea = await p.evaluate(async () => {
+      endRun('retreat'); $('btnResBack').click(); const o = {}, parts = () => { const u = [], org = skx.drawImage; skx.drawImage = function (im, ...a) { u.push(Object.keys(ART).find(k => ART[k] === im)); return org.call(this, im, ...a); }; skyAt = -1e9; drawSky(2600); delete skx.drawImage; return u; }; o.parts = [...new Set(parts())].sort().join(); o.cover = sky.getBoundingClientRect().width >= $('base').clientWidth && Math.abs(sky.getBoundingClientRect().bottom - $('base').querySelector('.desk').getBoundingClientRect().top) < 6;
+      const alpha = up => { meta.up = up; let a = 0; const org = skx.drawImage; skx.drawImage = function (im, ...v) { if (im === ART.bg_beam) a = this.globalAlpha; return org.call(this, im, ...v); }; skyAt = -1e9; drawSky(200); delete skx.drawImage; return a; }; o.dim = +alpha({}).toFixed(3); o.bright = +alpha({ hp: 10, atk: 10, light: 10 }).toFixed(3); meta.up = {}; return o;
+    });
+    check('灯台の景色: 空・波・塔・光を重ねて机の上まで描き、強化が進むと光が明るくなる', sea.parts === 'bg_beam,bg_sky,bg_tower,bg_waves' && sea.cover && sea.bright > sea.dim * 1.3, J(sea));
+
+    // 見た目を変えても、遊びの結果は変わらない（同じ乱数で、絵がある時と無い時をくらべる）
+    const same = await p.evaluate(() => {
+      const org = Math.random, snd = sfx; sfx = () => {}; /* 音の鳴らし方は、本当の時刻で乱数の使い方が変わる */ const play_ = bare => { Math.random = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(4242); const keep = { ...ART }; if (bare) for (const k in ART) if (k.startsWith('fx_') || /_(body|walk|down)$|^held$/.test(k)) delete ART[k]; home('大剣', 9); const r = map.rooms.slice(1).sort((a, b) => b.w * b.h - a.w * a.h)[0]; for (let i = 0; i < 6; i++) enemies.push(makeEnemy(['ghoul', 'bat', 'beetle', 'caster', 'slime', 'brute'][i], player.x + 90 * Math.cos(i), player.y + 70 * Math.sin(i), 9)); player.iframes = 0; player.mods.atk = 4; computeStats(); player.hp = player.maxHp = 500; Object.assign(player.skills, { whirl: 2, bolt: 2, dash: 1 }); syncSlots(); input.atk = true;
+        for (let i = 0; i < 420; i++) { input.vx = Math.cos(i * 0.03); input.vy = Math.sin(i * 0.03); if (i % 90 === 40) input.queue.push(i % 3); __upd(1 / 60); if (state !== 'play') break; } /* 描く時の揺れや稲妻は別の乱数を使うので、ここでは描かない */ input.atk = false; input.vx = input.vy = 0; const sig = JSON.stringify([player.x, player.y, player.hp, run.kills, run.shards, run.time, enemies.map(e => [e.type, e.x, e.y, e.hp]), drops.length]); Object.assign(ART, keep); Math.random = org; return [sig, run.kills]; };
+      const a = play_(false), b = play_(true); state = 'play'; sfx = snd; let used = 0; Math.random = () => { used++; return 0.5; }; play('fx_hit', 0, 0); impact('slam', 0, 0, 60); drawSheets(true); drawSheets('mid'); drawSheets(); drawBody(player, playerFrame(player), 0, 0); drawHazards(); Math.random = org;
+      return { used, same: a[0] === b[0], kills: a[1], a: a[0].slice(0, 120), b: b[0].slice(0, 120) };
+    });
+    check('効果の絵: 絵があっても無くても、戦いの結果は同じ', same.same && same.kills > 0 && same.used === 0, J(same));
+    await c.close();
+  }
+
+  // 29. 重ね技: 2つのスキルを続けて使うと出る（どちらが先でも）・カードで1つだけ覚える・光るボタン・36通りの効き目と見た目
+  {
+    // 重ね技だけで増えるダメージ（攻撃力の何倍か）。「先のスキル→後のスキル」と、その逆の順。0 は、ダメージでなく回復・守り・待ち時間の技
+    const DUO29 = {
+      'bolt+lantern': '3.74/0/0 3.4/0/0', 'lantern+orbit': '13.5/15/0 15/15/0', 'lantern+thunder': '11.2/11.2/11.2 11.2/11.2/11.2', 'lantern+whirl': '5.25/5.25/5.25 5.25/5.25/5.25',
+      'dash+lantern': '9.36/0/9.36 9.36/0/0', 'bind+lantern': '2.77/0.9/0.9 2.6/0.9/0.9', 'lantern+shield': '0/0/0 0/0/0', 'lantern+vow': '16.923/0/0 18.08/0/0',
+      'bolt+orbit': '2.9/2.9/1.45 4.35/2.9/1.45', 'orbit+thunder': '0/5.5/0 0/6/0', 'orbit+whirl': '3.06/8.16/0 4.08/8.16/0', 'dash+orbit': '0/0/4.32 0/1.8/4.32',
+      'bind+orbit': '0.7/0/0 0.7/0/0', 'orbit+shield': '8/8/0 8/8/0', 'orbit+vow': '0/0/0 0/0/0', 'bolt+thunder': '3/3/1.5 3/3/1.5',
+      'bolt+whirl': '2.3/2.3/0 2.3/2.3/0', 'bolt+dash': '2.16/0/0 2.16/0/0', 'bind+bolt': '3.6/3.6/3.6 3.6/3.6/3.6', 'bolt+shield': '2.6/0/0 2.6/0/0',
+      'bolt+vow': '0/0/0 0/0/0', 'thunder+whirl': '1.35/1.35/1.35 1.35/1.35/1.35', 'dash+thunder': '2/1/1 2/1/1', 'bind+thunder': '2.1/2.1/1.05 2.1/2.1/1.05',
+      'shield+thunder': '6.8/0/0 7.65/0/0', 'thunder+vow': '1.959/1.959/0.98 1.959/1.959/0.979', 'dash+whirl': '0/0/1 1/0/1', 'bind+whirl': '1.95/1.95/0 1.95/1.95/0',
+      'shield+whirl': '3.6/3.6/0 3.6/3.6/0', 'vow+whirl': '2.133/2.133/0 2.133/2.133/0', 'bind+dash': '1.5/1.5/0 0/0/1.5', 'dash+shield': '0/0/1.9 0/0/1.9',
+      'dash+vow': '0/0/0.6 0/0/0.6', 'bind+shield': '4.05/4.05/4.05 4.05/4.05/4.05', 'bind+vow': '0/0.664/0.664 0/0.664/0.664', 'shield+vow': '0/0/0 0/0/0',
+    };
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await openGame(c);
+    const r = await p.evaluate(() => {
+      const o = {}, rand = Math.random, U = update, KEYS = Object.keys(DUOS), SK = Object.keys(SKILLS), n3 = v => +v.toFixed(3), aim = aimAngle; window.update = () => {};
+      const want = SK.flatMap((a, i) => SK.slice(i + 1).map(b => duoKey(a, b))), other = new Set([...Object.values(COMBOS).flatMap(v => v.names), ...Object.values(EVOLVE).flat().map(v => v.name), ...Object.values(SKILLS).map(v => v.name)]);
+      o.names = [want.length, want.every(k => DUOS[k] && DUO_DO[k] && /^#[0-9a-f]{6}$/.test(DUOS[k].color) && DUOS[k].text), KEYS.length, new Set(KEYS.map(k => DUOS[k].name)).size, KEYS.every(k => DUOS[k].name.length <= 5 && !other.has(DUOS[k].name))].join();
+      // 何も無い広い部屋の真ん中で、右を向く。敵は [距離, 角度]。会心なし・ぶれなし・動かない
+      const scene = (key, foes = [], lv = 2, learned = true) => {
+        Math.random = rand; startWeapon = '片手剣'; startRun(); endFall(); map.t.fill(0); carve(map, 10, 10, 40, 40); map.rooms = []; map.chests = []; map.stairs = null; map.spot = null; delete map.open; delete map.chunks; delete map.dress; delete map.face; flowFrom = -1; hazards = []; pshots = []; eshots = []; fx = []; texts = []; drops = [];
+        player.x = player.y = 30 * TILE; input.mode = 'touch'; input.atk = input.atkMouse = input.atkTouch = input.atkKey = false; input.vx = input.vy = 0; input.queue.length = 0; gainXp = () => {}; combo = () => {}; Object.assign(player, { hp: 500, maxHp: 1000, iframes: 0, face: 0, dashFrom: { x: player.x, y: player.y }, dashTo: { x: player.x, y: player.y } });
+        for (const k of key.split('+')) player.skills[k] = lv; syncSlots(); if (learned) player.duo = key; Math.random = () => 0.5; window.aimAngle = () => 0;
+        enemies = foes.map(([d, a]) => { const e = Object.assign(makeEnemy('slime', player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 1), { ang: Math.PI, aggro: true, wick: 1, spd: 0, dmg: 0, hp: 1e6, maxHp: 1e6, touchCd: 1e9, cd: 1e9 }); e.at = [e.x, e.y]; return e; }); return enemies;
+      };
+      const hold = () => { for (const e of enemies) { e.kx = e.ky = 0; if (e.at) [e.x, e.y] = e.at; } }, wait = s => { for (let i = 0; i < Math.round(s * 60); i++) { hold(); U(1 / 60); } hold(); }, lost = e => n3((1e6 - e.hp) / player.stats.atk), ready = () => { for (const k in player.cds) player.cds[k] = 0; };
+      const use = k => { player.cds[k] = 0; useSkill(k); };
+      // 出る決まり: どちらが先でも、相方のボタンが光り、光っている間に使うと1回だけ出る
+      const org = { ...DUO_DO }; let got = []; for (const k of KEYS) DUO_DO[k] = (up, first) => got.push(`${k}/${n3(up)}/${first}`); const bad = [];
+      for (const key of KEYS) for (const [a, b] of [key.split('+'), key.split('+').reverse()]) {
+        got = []; scene(key, [[70, 0]]); use(a); if (duoLit() !== b) bad.push(`${a}の後に${b}が光らない`); wait(0.5); use(b); if (got.join() !== `${key}/1/${a}`) bad.push(`${a}→${b} ${got}`); if (duoLit() !== null) bad.push(`${a}→${b}の後も光る`);
+        got = []; scene(key, [[70, 0]], 2, false); use(a); if (duoLit() !== null) bad.push('覚えていないのに光る'); use(b); if (got.length) bad.push('覚えていないのに出る');
+      }
+      o.rule = bad.join(' ');
+      const seq = (key, L, foes = [[70, 0]], lv = 2) => { scene(key, foes, lv); got = []; for (const v of L) typeof v === 'number' ? wait(v) : use(v); return got.length; };
+      o.once = [seq('bolt+whirl', ['bolt', 'bolt', 'whirl']), seq('bolt+whirl', ['bolt', 'whirl', 'whirl']), seq('bolt+whirl', ['bolt', 'whirl', 'whirl', 'bolt']), seq('bolt+whirl', ['bolt', 3.9, 'whirl']), seq('bolt+whirl', ['bolt', 4.1, 'whirl']), seq('bolt+vow', ['vow', 5.9, 'bolt']), seq('bolt+vow', ['vow', 6.1, 'bolt']), seq('bolt+lantern', ['lantern', 7.9, 'bolt']), seq('bolt+lantern', ['lantern', 8.1, 'bolt']), seq('bolt+orbit', ['orbit', 6.1, 'bolt']), seq('bolt+shield', ['shield', 4.9, 'bolt']), seq('bolt+shield', ['shield', 5.1, 'bolt'])].join('');
+      { scene('bolt+whirl', [[70, 0]]); Object.assign(player.skills, { whirl: 5, bolt: 4 }); got = []; use('bolt'); use('whirl'); o.once += ' ' + got[0]; scene('bolt+whirl', [[70, 0]]); got = []; use('bolt'); player.skills.vow = 2; syncSlots(); use('vow'); o.once += ' ' + got.length + duoLit(); scene('thunder+whirl', []); got = []; use('whirl'); use('thunder'); o.once += ' ' + got.length + duoLit(); } // 相手がいなくて使えなかった落雷では、出ない
+      Object.assign(DUO_DO, org);
+      // 効き目: 36通りを使って、重ね技の分だけ増えたダメージ（攻撃力の何倍か）。敵は3体（疾風の組は、駆けた先にも1体）
+      const extra = (key, flip, sec = 9, lv = 2, foes = [[70, 0], [90, 0.9], /dash/.test(key) ? [SKILLS.dash.dist(lv) + 50, 0] : [150, -0.5]]) => { const q = flip ? key.split('+').reverse() : key.split('+'), run1 = on => { const es = scene(key, foes, lv, on); if (/lantern/.test(key)) player.face = 0; use(q[0]); wait(0.35); use(q[1]); for (let i = 0; i < sec * 2; i++) { wait(0.5); if (player.shieldT > 0 && i < 8) { player.iframes = 0; damagePlayer(5, player.x + 40, player.y, 0); } if (i === 1 && /vow/.test(key) && /bind|dash/.test(key)) { player.atkCd = 0; swing(); } } return es.map(lost); }, A = run1(true), B = run1(false); return A.map((v, i) => n3(v - B[i])); };
+      o.table = Object.fromEntries(KEYS.map(k => [k, extra(k, false).join('/') + ' ' + extra(k, true).join('/')]));
+      o.grow = KEYS.filter(k => !/^(lantern\+shield|orbit\+vow|bolt\+vow|shield\+vow)$/.test(k)).filter(k => { const a = extra(k, false, 9, 2).reduce((x, y) => x + y, 0), b = extra(k, false, 9, 5).reduce((x, y) => x + y, 0); return !(a > 0 && b > a * 1.1); }).join(); // 両方の段が上がると強くなる
+      // 灯籠
+      const lamp = () => lampOf(), lampScene = (k, foes, age = 0) => { const key = duoKey('lantern', k), es = scene(key, foes); use('lantern'); if (age) { const keep = duoLit; lamp().t = age; lamp().next = age + 0.1; } use(k); return es; };
+      { lampScene('bolt', [[120, 0]], 7); const h = lamp(); o.lamp = [n3(h.max - h.t)]; pshots = []; wait(0.9); o.lamp.push(pshots.concat(fx.filter(f => f.art === 'fx_blast')).length > 0, h.shot.soft, h.shot.boom);
+        const es = lampScene('orbit', [[90, 0], [64 + 26, Math.PI]]); es[0].at = [lamp().x + 64, lamp().y]; es[1].at = [player.x - 200, player.y]; hold(); wait(3); o.lamp.push(lost(es[0]) > 0, h.ring === undefined);
+        const z = lampScene('thunder', [[126, 0], [300, 0]]); const z0 = []; let last = lost(z[0]), n = 0; lamp().next = 1e9; player.strikes = []; for (let i = 0; i < 240; i++) { wait(1 / 60); const v = lost(z[0]); if (v > last + 1e-6) { n++; last = v; } } o.lamp.push(n, lost(z[1]));
+        const g = lampScene('bind', [[80, 0], [150, 0.2]]); g[1].stunT = 0; g[1].boss = false; lamp().next = 0; wait(0.6); o.lamp.push(g[0].stunT > 0.7); g[0].stunT = g[1].stunT = 0; player.cds.bind = 9; let held = 0; for (let i = 0; i < 60; i++) { wait(1 / 60); held = Math.max(held, g[0].stunT); } o.lamp.push(held > 0.3 && held <= 0.5);
+        lampScene('vow', [[120, 0]]); player.hp = 100; const before = player.hp; let shots = 0; const push = pshots.length; const N = lamp(); wait(2.1); shots = Math.round((N.next - 0.35) / N.every); o.lamp.push(n3(N.every), player.hp > before, shots); N.max = 1e9; player.hp = 100; wait(20); o.lamp.push(n3((player.hp - 100) / player.maxHp) <= 0.08, N.shot.bank.left); o.lamp = o.lamp.join(); }
+      { lampScene('shield'); player.shieldT = player.shieldHp = 0; const h = lamp(), shot = (dx, v = 0) => ({ x: h.x + dx, y: h.y, vx: v, vy: 0, r: 8, dmg: 5, life: 9, color: '#c58bff', lift: 0 }); eshots = [shot(100), shot(-100), shot(130)]; wait(0.05); o.ward = [eshots.length]; const hurt = () => { player.iframes = 0; player.hp = 900; damagePlayer(100, undefined, undefined, 0); return n3(900 - player.hp); }; const a = hurt(); player.x += 200; const b = hurt(); player.x -= 200; o.ward.push(n3(a / b)); wait(5.1); const d = hurt(); o.ward.push(n3(d / b)); o.ward = o.ward.join(); }
+      { const es = scene('dash+lantern', [[120, 0], [120, 1.5]]); use('lantern'); use('dash'); for (let i = 0; i < 40; i++) { hold(); U(1 / 60); } const T = hazards.filter(h => h.k === 'trail'); o.path = [T.length > 4, T.every(h => Math.abs(h.y - player.y) < 2), lost(es[0]) > 0, lost(es[1])]; scene('dash+lantern', []); use('dash'); wait(0.4); const x1 = player.x; use('lantern'); wait(0.05); const Q = hazards.filter(h => h.k === 'trail'); o.path.push(Q.length > 4, Math.min(...Q.map(h => h.x)) < x1 - 100); const hp = player.hp; player.iframes = 0; wait(1); o.path.push(player.hp === hp); o.path = o.path.join(); }
+      // 火の輪
+      const ring = (k, foes) => { const es = scene(duoKey('orbit', k), foes); use('orbit'); use(k); return es; };
+      { const es = ring('thunder', [[56, 0], [120, 0], [290, 0]]); player.strikes = []; for (const e of es) e.hp = 1e6; wait(3); o.ring = [lost(es[0]) > 0, lost(es[1]) > 0, lost(es[2])]; const far = ring('thunder', [[56, 0], [290, 0]]); player.strikes = []; far[1].hp = 1e6; wait(3); o.ring.push(lost(far[1])); ring('whirl', []); wait(1); o.ring.push(n3(player.orb.grow)); wait(2.6); o.ring.push(Math.round(player.orb.grow * 10) / 10);
+        const f = ring('dash', [[56, 0]]); wait(0.6); f[0].at = [player.x + 56, player.y]; hold(); input.vx = 0; wait(1); o.ring.push(!!f[0].fire); player.dashT = 0; const go = on => { player.fastT = on ? 1 : 0; const x = player.x; input.vx = 1; hold(); U(1 / 60); input.vx = 0; return player.x - x; }; o.ring.push(n3(go(true) / go(false)));
+        const q = ring('bind', [[56, 0]]); q[0].stunT = 0; player.orb.a = 0; wait(0.05); const s1 = q[0].stunT; q[0].stunT = 0; wait(3); o.ring.push(s1 > 1, q[0].stunT); const v = ring('vow', [[56, 0], [56, 1], [56, 2], [56, 3], [56, 4], [56, 5]]); player.hp = 100; player.orb.max = 60; wait(30); o.ring.push(n3((player.hp - 100) / player.maxHp)); o.ring = o.ring.join(); }
+      // 盾が攻撃を受けるたびに出る物と、盾のあいだ続く物。盾が消えると終わる
+      const hitMe = () => { player.iframes = 0; damagePlayer(3, player.x + 30, player.y, 0); wait(0.02); }, guard = (k, foes) => { const es = scene(duoKey('shield', k), foes); use(k); use('shield'); wait(0.1); player.orb = null; player.strikes = []; for (const e of es) { e.hp = 1e6; e.stunT = 0; } return es; };
+      { const a = guard('orbit', [[90, 0], [180, 0]]); o.guard = [lost(a[0])]; hitMe(); const d1 = lost(a[0]); hitMe(); o.guard.push(d1, lost(a[0]) === d1, lost(a[1])); wait(0.5); hitMe(); o.guard.push(n3(lost(a[0]) / d1)); player.shieldT = 0.01; wait(0.05); hitMe(); wait(0.6); hitMe(); o.guard.push(n3(lost(a[0]) / d1));
+        const b = guard('bind', [[140, 0], [200, 0]]); hitMe(); o.guard.push(b[0].stunT > 1, b[1].stunT, lost(b[0])); const d = guard('whirl', [[80, 0]]); wait(2); const w1 = lost(d[0]); wait(4); const w2 = lost(d[0]); wait(2); o.guard.push(w1 > 0, lost(d[0]) === w2, player.shieldDuo === null); const t = guard('thunder', [[120, 0], [250, 0]]); wait(2); o.guard.push(lost(t[0]) > 0, lost(t[1])); player.cds.shield = 0; use('shield'); o.guard.push(player.shieldDuo); o.guard = o.guard.join(); }
+      // 血の誓いのあいだ続く物
+      { const e = scene('dash+vow', [[50, 0]]); use('vow'); use('dash'); player.dashT = 0; player.vowPower = 0; wait(0.1); player.x = player.y = 30 * TILE; e[0].hp = 1e6; player.atkCd = 0; const f = player.restT; swing(); const one = lost(e[0]); wait(0.3); o.vow = [one, n3(lost(e[0]) / one)]; e[0].hp = 1e6; player.cds.whirl = 0; hitEnemy(e[0], 1); wait(0.3); o.vow.push(lost(e[0])); player.vowT = 0.01; wait(0.1); e[0].hp = 1e6; player.atkCd = 0; swing(); wait(0.3); o.vow.push(lost(e[0]) === one);
+        scene('bolt+vow', [[200, 0]]); use('vow'); use('bolt'); o.vow.push(n3(player.cds.bolt)); player.cds.bolt = 0; useSkill('bolt'); o.vow.push(n3(player.cds.bolt / SKILLS.bolt.cd(2))); player.vowT = 0.01; wait(0.05); player.cds.bolt = 0; useSkill('bolt'); o.vow.push(n3(player.cds.bolt / SKILLS.bolt.cd(2)));
+        scene('shield+vow'); player.hp = 500; use('shield'); use('vow'); o.vow.push(n3(player.hp), n3(player.shieldHp / player.maxHp)); scene('shield+vow'); use('vow'); player.hp = 990; use('shield'); o.vow.push(player.hp); o.vow = o.vow.join(); }
+      // 影縫い: つないだ敵へ伝わる（往復しない）・燃えて倒れると爆発・分身
+      { const e = scene('bind+vow', [[70, 0], [90, 0.3], [90, 2.5]]); use('bind'); use('vow'); wait(0.05); player.vowPower = 0; for (const v of e) v.hp = 1e6; hitEnemy(e[0], 1); o.bind = [e.map(lost).join('/')]; wait(5.1); for (const v of e) v.hp = 1e6; hitEnemy(e[0], 1); o.bind.push(e.map(lost).join('/')); e[1].hp = 0; e[1].linkT = 0; for (const v of e.slice(0, 1)) { v.hp = 1e6; v.linkT = run.time + 5; } hitEnemy(e[0], 1); o.bind.push(lost(e[0]));
+        const b = scene('bind+bolt', [[70, 0], [100, 0.3], [70, 3]]); use('bind'); use('bolt'); pshots = []; o.bind.push(b.map(v => +!!v.fire).join('')); b[0].hp = 1; b[1].hp = 1e6; b[1].fire = null; hitEnemy(b[0], 1); wait(0.15); o.bind.push(lost(b[1]) > 0.5); o.bind = o.bind.join(); }
+      // 動く物: 竜巻は敵を運び、壁で消える。雷走りは駆けた道だけ。大砲は貫く
+      { const e = scene('dash+whirl', [[90, 0]]); delete e[0].at; use('whirl'); use('dash'); player.dashT = 0; e[0].x = player.x + 90; const x0 = e[0].x; for (let i = 0; i < 60; i++) U(1 / 60); o.move = [e[0].x > x0 + 60]; const g = scene('dash+whirl', []); use('whirl'); use('dash'); player.dashT = 0; const h = hazards.find(v => v.k === 'gale'); h.x = 49.5 * TILE; h.y = player.y; wait(0.3); o.move.push(hazards.includes(h));
+        const t = scene('dash+thunder', [[100, 0], [100, 1.6]]); use('thunder'); player.strikes = []; for (const v of t) v.hp = 1e6; use('dash'); player.skills.dash = 2; wait(0.25); for (const v of t) v.hp = 1e6; wait(0.6); o.move.push(lost(t[0]) > 0, lost(t[1])); const k = scene('bolt+shield', [[100, 0], [220, 0], [340, 0]]); use('bolt'); pshots = []; use('shield'); const big = pshots.filter(s => s.big).length; wait(1.2); o.move.push(big, k.every(v => lost(v) > 2)); o.move = o.move.join(); }
+      // 階が変わると、待っていた分は消える。駆けた直後に階が変わって灯籠を置いても止まらない
+      { scene('dash+lantern'); use('dash'); later(0.3, () => { o.leak = true; }); Math.random = rand; startFloor(); enemies = []; o.floor = [player.acts.length]; use('lantern'); wait(0.5); o.floor.push(hazards.some(h => h.k === 'trail'), !!o.leak); o.floor = o.floor.join(); }
+      // カード: 両方 Lv2 で出る。覚えるまで出て、覚えたら出ない。変化と重なると1枚
+      const cards = (skills, duo = null, evo = {}) => { startRun(); enemies = []; player.skills = { ...perSkill(), ...skills }; Object.assign(player.evo, evo); player.duo = duo; player.slots = [null, null, null]; syncSlots(); run.pendingLv = 1; const seen = new Set(), n = []; for (let i = 0; i < 40; i++) { openLevelUp(); const d = cardOpts.filter(v => v.type === 'duo'); d.forEach(v => seen.add(v.k)); n.push(d.length); } return [Math.min(...n), Math.max(...n), [...seen].sort().join('&')].join(':'); };
+      Math.random = rand; window.aimAngle = aim; const M = { bolt: 2, vow: 2, whirl: 2 }, E = { bolt: 1, vow: 1, whirl: 1 };
+      o.card = [cards({ bolt: 2, vow: 1 }), cards({ bolt: 2, vow: 2 }), cards(M), cards(M, 'bolt+vow'), cards({ ...M, bolt: 3 }), cards({ bolt: 4, vow: 3, whirl: 5 }, null, E)].join(' ');
+      cards({ lantern: 2, orbit: 2 }); let i = cardOpts.findIndex(v => v.type === 'duo'); const el = document.querySelectorAll('#cards .card')[i]; o.pick = [[...el.querySelectorAll('.k,.n,.d,.cm')].map(v => v.textContent).join('｜'), el.classList.contains('evo')]; $('toasts').textContent = ''; cardsAt = -1e9; chooseCard(i); o.pick.push(player.duo, state, $('toasts').textContent, run.pendingLv); startRun(); o.pick.push(player.duo);
+      const hint = (skills, k) => { startRun(); player.skills = { ...perSkill(), ...skills }; syncSlots(); const b = []; for (let j = 0; j < 200; j++) { run.pendingLv = 1; openLevelUp(); const n = cardOpts.findIndex(v => v.type === 'skill' && v.k === k); if (n >= 0) return [...document.querySelectorAll('#cards .card')[n].querySelectorAll('.cm')].map(v => v.textContent).filter(v => v.startsWith('重ね技')).join('｜'); } return '札なし'; };
+      o.hint = [hint({ bolt: 1, orbit: 1 }, 'lantern'), hint({ bolt: 1, orbit: 2 }, 'bolt'), hint({ bolt: 1, orbit: 1 }, 'bolt'), hint({ bolt: 2, orbit: 2 }, 'bolt')].join(' ');
+      show('levelup', false); state = 'play'; run.pendingLv = 0;
+      // 光るボタン: 覚えた技の相方だけ。待ち時間の間は光らない
+      const glow = () => { updateHud(true); const g = s => [...document.querySelectorAll(s)].map(v => v.classList.contains('glow') ? v.dataset.sk : '').join(''); return g('#skillbar .sk') + '/' + g('#tbtns .tb'); };
+      { scene('bolt+whirl', [[70, 0]]); player.skills.vow = 2; syncSlots(); o.glow = [glow()]; use('bolt'); o.glow.push(glow()); player.cds.whirl = 1; o.glow.push(glow()); player.cds.whirl = 0; o.glow.push(glow()); use('whirl'); o.glow.push(glow()); use('vow'); o.glow.push(glow()); o.glow = o.glow.join(' '); Math.random = rand; window.aimAngle = aim; }
+      // バッグ
+      const bag = (skills, duo = null) => { startRun(); player.skills = { ...perSkill(), ...skills }; player.slots = [null, null, null]; syncSlots(); player.duo = duo; openBag(); const t = $('duoHead').textContent + '｜' + [...$('duos').children].map(v => v.textContent).join('｜'); closeBag(); return t; };
+      o.bag = [bag({ bolt: 2 }), bag({ bolt: 2, vow: 1 }), bag({ bolt: 2, vow: 2 }), bag({ bolt: 2, vow: 2, whirl: 1 }, 'bolt+vow')]; o.bag3 = (bag({ bolt: 2, vow: 2, whirl: 1 }).match(/｜/g) || []).length;
+      // 中断: 覚えた技とカードが残る。前の版の保存や、今は無い技でも続けられる
+      { const back = f => { const s = clone(packRun()); f(s); unpackRun(s); state = 'play'; return player.duo; }; startRun(); Object.assign(player.skills, { bolt: 2, vow: 2 }); syncSlots(); player.duo = 'bolt+vow'; o.save = [back(() => {}), back(s => { s.player.duo = 'bolt+none'; }), back(s => { delete s.player.duo; }), back(s => { s.player.duo = 'constructor'; })]; run.pendingLv = 1; openLevelUp(); const K = cardOpts.map(v => v.type + v.k + (v.c ? v.c.key : '')).join(); const s = clone(packRun()); unpackRun(s); openLevelUp(); o.save.push(K.includes('duobolt+vow'), cardOpts.map(v => v.type + v.k + (v.c ? v.c.key : '')).join() === K); const t = clone(packRun()); t.cards.find(v => v.type === 'duo').k = 'bolt+none'; unpackRun(t); openLevelUp(); o.save.push(cardOpts.length); show('levelup', false); state = 'play'; run.pendingLv = 0; o.save = o.save.join(); }
+      // 36通りとも、どちらの順でも、出してから描き続けて止まらない
+      o.draw = []; for (const key of KEYS) for (const q of [key.split('+'), key.split('+').reverse()]) { scene(key, [[60, 0], [80, 0.8], [140, -0.5]], 3); Math.random = rand; enemies[2].hp = 5; enemies.push(Object.assign(makeEnemy('caster', player.x + 200, player.y, 7), { aggro: true })); eshots.push({ x: player.x + 60, y: player.y, vx: -50, vy: 0, r: 8, dmg: 5, life: 3, color: '#c58bff', lift: 0 }); try { use(q[0]); for (let i = 0; i < 30; i++) U(1 / 60); use(q[1]); for (let i = 0; i < 150; i++) { if (i === 30) swing(); U(1 / 60); state = 'play'; if (i % 5 === 0) { render(i * 16, 1 / 60); updateHud(); } } } catch (e) { o.draw.push(key + e); } } o.draw = o.draw.join();
+      // 絵: それぞれの技の絵で描く。アイコンも36枚そろっている
+      o.icons = KEYS.filter(k => !ART[duoArt(k)] || ART[duoArt(k)].naturalWidth !== 32 || ART[duoArt(k)].naturalHeight !== 32).join(); const seen = new Set(), st = stamp, dr = ctx.drawImage; stamp = (k, ...a) => { seen.add(k); return st(k, ...a); }; ctx.drawImage = function (im, ...a) { for (const k of ['fx_link', 'fx_arc']) if (im === ART[k]) seen.add(k); return dr.call(this, im, ...a); };
+      const look = (key, art, t = 0.3) => { scene(key, [[56, 0], [80, 0.8]], 2); const [a, b] = key.split('+'); use(a); use(b); seen.clear(); for (let i = 0; i < t * 60; i++) { hold(); U(1 / 60); render(i * 16, 1 / 60); } return art.split(',').every(k => seen.has(k)) ? '' : `${key}に${art}が無い`; };
+      o.look = [look('bolt+whirl', 'fx_duo'), look('bolt+lantern', 'fx_flame'), look('lantern+orbit', 'fx_orb'), look('lantern+shield', 'fx_ward'), look('dash+whirl', 'fx_gale'), look('bolt+shield', 'fx_bigfire'), look('bind+vow', 'fx_link'), look('orbit+thunder', 'fx_arc', 1), look('lantern+thunder', 'fx_shock', 0.5)].join(''); stamp = st; ctx.drawImage = dr;
+      Math.random = rand; window.aimAngle = aim; window.update = U; return o;
+    });
+    check('重ね技: スキル9種の組み合わせ36通りが全部あり、名前がほかの技とも重ならない', r.names === '36,true,36,36,true', r.names);
+    check('重ね技: 36通りとも、どちらを先に使っても相方が光り、続けて使うと1回出る。覚えていなければ出ない', r.rule === '', r.rule);
+    check('重ね技: 光っている間（4秒か、効き目の続く間）だけ出て、1回使った分は1回だけ。両方の段で強くなる', r.once === '112101010010 bolt+whirl/1.5/bolt 0whirl 0thunder', r.once);
+    check('重ね技: 36通りの強さは、自動プレイでそろえた値のまま（変えるときは測り直す）', J(r.table) === J(DUO29), J(Object.entries(r.table).filter(([k, v]) => v !== DUO29[k])));
+    check('重ね技: スキルの段が上がると、どれも強くなる', r.grow === '', r.grow);
+    check('重ね技: 灯籠の技は、燃える・回る・放電・縫い止め・吸うのそれぞれが効き、消える間際でも少し続く', r.lamp === '5,true,false,62,true,true,4,0,true,true,0.35,true,5,true,0', r.lamp);
+    check('重ね技: 灯の結界は、中の弾だけを消し、中にいるとダメージが半分になり、5秒で終わる', r.ward === '1,0.5,1', r.ward);
+    check('重ね技: 灯の道は、灯籠と自分のあいだだけに火が残り、自分は焼けない', r.path === 'true,true,true,0,true,true,true', r.path);
+    check('重ね技: 火の輪の技は、稲妻が走る・広がって戻る・燃やして速くなる・1体に1回だけ縫う・HPは上限まで', r.ring === 'true,true,0,0,1.55,1,true,1.25,true,0,0.16', r.ring);
+    check('重ね技: 盾の技は、受けるたび（間を空けて）か、張っている間だけ出て、盾が消えると終わる', r.guard === '0,2,true,0,2,2,true,0,1.35,true,true,true,true,0,', r.guard);
+    check('重ね技: 誓いの技は、分身が通常攻撃だけをくり返し、灯火弾の待ち時間が半分になり、誓いと一緒に終わる', r.vow === '1,1.38,1,true,0.35,0.5,1,530,0.38,1000', r.vow);
+    check('重ね技: 影つなぎは行ったり来たりせずに伝わり、影焼きは縫った敵だけを燃やして、倒れると爆発する', r.bind === '1/0.42/0,1/0/0,1.63,110,true', r.bind);
+    check('重ね技: 竜巻は敵を運んで壁で消え、雷走りは駆けた道だけに落ち、大砲は貫く', r.move === 'true,false,true,0,1,true', r.move);
+    check('重ね技: 階が変わると待っていた分は消え、駆けた直後に階を下りて灯籠を置いても止まらない', r.floor === '0,true,false', r.floor);
+    check('重ね技: カードは両方Lv2から、覚えるまで2枚まで（変化と重なると1枚）出て、覚えたら出ない', r.card === '0:0: 1:1:bolt+vow 2:2:bolt+vow&bolt+whirl&vow+whirl 0:0: 1:1:bolt+vow&bolt+whirl&vow+whirl 2:2:bolt+vow&bolt+whirl&vow+whirl', r.card);
+    check('重ね技: カードを選ぶと覚えて使い方を知らせ、次の挑戦では忘れる', J(r.pick) === J(['重ね技　置き灯籠 ＋ 火の輪｜灯の砦｜2つを続けて使うと、灯籠のまわりにも火の玉が3つ回り、近づく敵を焼く｜覚えられるのは、1回の挑戦で1つだけ', true, 'lantern+orbit', 'play', '重ね技「灯の砦」　置き灯籠と火の輪を続けて使う。光ったボタンが合図', 0, null]), J(r.pick));
+    check('重ね技: 新しいスキルの札に、持っているスキルとの技が出る。育てて届く時だけ、強化の札にも出る', r.hint === '重ね技「燃え灯籠」「灯の砦」灯火弾・火の輪と、両方Lv2で選べる 重ね技「飛び火」が選べるようになる  ', J(r.hint));
+    check('重ね技: 相方のボタンだけが光り、待ち時間の間と、出した後は光らない（PC・スマホとも）', r.glow === '/ whirl/whirl / whirl/whirl / /', r.glow);
+    check('重ね技: バッグに、覚えた技か、覚えられる技とあと何が要るかが出る', J(r.bag) === J(['重ね技　1回の挑戦で1つだけ｜スキルを2つ、Lv2まで育てると覚えられる', '重ね技　1回の挑戦で1つだけ｜血の火灯火弾＋血の誓い誓いのあいだ、灯火弾の待ち時間が半分になる（血の誓いをLv2にすると選べる）', '重ね技　1回の挑戦で1つだけ｜血の火灯火弾＋血の誓い誓いのあいだ、灯火弾の待ち時間が半分になる（次のレベルアップで選べる）', '重ね技　灯火弾と血の誓いを続けて使うと出る｜血の火誓いのあいだ、灯火弾の待ち時間が半分になる']) && r.bag3 === 3, J([r.bag, r.bag3]));
+    check('重ね技: 中断しても、覚えた技と出ていたカードが残る。前の版の保存や、今は無い技でも続けられる', r.save === 'bolt+vow,,,,true,true,3', r.save);
+    check('重ね技: 36通りとも、どちらの順でも、出して描いても止まらない', r.draw === '', r.draw);
+    check('重ね技: アイコン36枚と、竜巻・結界・大きな火の玉・影の糸・稲妻の絵で描く', r.icons === '' && r.look === '', J([r.icons, r.look]));
+    await c.close();
+    // カードとバッグと光るボタンが、どの画面の大きさでも収まる
+    const fit29 = [];
+    for (const [width, height] of [[1280, 720], [844, 390], [390, 844], [360, 640]]) {
+      const cb = await browser.newContext({ viewport: { width, height } }), b = await openGame(cb);
+      fit29.push(await b.evaluate(() => { const bad = new Set(), box = e => e.getBoundingClientRect(), KEYS = Object.keys(DUOS); startRun(); enemies = []; window.update = () => {}; input.mode = innerWidth < 900 ? 'touch' : 'mouse'; applyInputMode();
+        const test = why => { for (const v of document.querySelectorAll('#cards .card')) { const f = box(v); if (v.scrollHeight > v.clientHeight + 1 || v.scrollWidth > v.clientWidth + 1) bad.add(why + ' 札からはみ出す'); for (const e of v.querySelectorAll('.k,.n,.d,.cm,.hot')) { const a = box(e); if (a.left < f.left + 8 || a.right > f.right - 8 || a.bottom > f.bottom - 8) bad.add(why + ' 縁に当たる ' + e.className); } } if ($('levelup').scrollWidth > innerWidth) bad.add(why + ' 横にはみ出す'); if (innerWidth > 1000 && box($('cardKeys')).bottom > innerHeight) bad.add(why + ' PCで1画面に入らない'); };
+        for (let i = 0; i < 36; i += 3) { run.pendingLv = 1; run.hold = KEYS.slice(i, i + 3).map(k => ({ type: 'duo', k })); openLevelUp(); if (document.querySelectorAll('#cards .evo').length !== 3) bad.add('3枚出ない'); test('重ね技'); }
+        for (const pair of KEYS) { player.skills = perSkill(); for (const k of pair.split('+')) player.skills[k] = 1; player.slots = [null, null, null]; syncSlots(); const left = Object.keys(SKILLS).filter(k => !player.skills[k]); for (let i = 0; i < left.length; i += 3) { run.hold = left.slice(i, i + 3).map(k => ({ type: 'skill', k })); while (run.hold.length < 3) run.hold.push({ type: 'skill', k: left[0] }); buildCards(); test('習得'); } }
+        show('levelup', false); state = 'play'; run.pendingLv = 0; const ks = Object.keys(SKILLS); for (let i = 0; i < 9; i += 3) { player.skills = perSkill(); for (const k of ks.slice(i, i + 3)) player.skills[k] = 1; player.slots = [null, null, null]; syncSlots(); openBag(); for (const v of document.querySelectorAll('#duos .pair')) if (v.scrollWidth > v.clientWidth + 1 || v.scrollHeight > v.clientHeight + 1 || box(v).right > innerWidth) bad.add('一覧からはみ出す'); if (document.querySelectorAll('#duos .pair').length !== 3) bad.add('一覧に3つ出ない'); closeBag(); }
+        player.duo = null; player.skills = perSkill(); player.skills.bolt = player.skills.whirl = 2; player.slots = [null, null, null]; syncSlots(); player.duo = 'bolt+whirl'; useSkill('bolt'); updateHud(true); const g = [...document.querySelectorAll('.glow')].filter(v => v.offsetParent), q = g[0] && getComputedStyle(g[0], '::before'); if (g.length !== 1 || !/ui_duo_(ring|frame)\.png/.test(q.backgroundImage) || parseFloat(q.width) < box(g[0]).width) bad.add('光の輪がボタンより小さい');
+        return [...bad].join() || 'ok'; }));
+      await cb.close();
+    }
+    check('重ね技: カード・バッグの一覧・ボタンの光が、PC・スマホ横・スマホ縦のどれでも、はみ出さない', fit29.every(v => v === 'ok'), J(fit29));
+  }
+
+  // 30. 技の自動: 入れると待ち時間の終わった技が出る・届く敵がいる時だけ・危ない出し方はしない・技ごとの選び分け・ボタンと保存
+  {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } }), p = await openGame(c);
+    const r = await p.evaluate(() => {
+      const o = {}, rand = Math.random, U = update, n2 = v => +v.toFixed(2); window.update = () => {}; o.first = [auto.on, auto.off.join()];
+      let used = []; const us = useSkill; useSkill = k => { const a = player.cds[k]; us(k); if (player.cds[k] > a) used.push([k, n2(run.time - t0)]); }; let t0 = 0;
+      const scene = (skills, foes, off = []) => {
+        Math.random = rand; startWeapon = '片手剣'; startRun(); endFall(); map.t.fill(0); carve(map, 10, 10, 40, 40); map.rooms = []; map.chests = []; map.stairs = null; map.spot = null; delete map.open; delete map.chunks; delete map.dress; delete map.face; flowFrom = -1; hazards = []; pshots = []; eshots = []; drops = []; fx = []; texts = [];
+        player.x = player.y = 30 * TILE; input.mode = 'touch'; input.atk = input.atkMouse = input.atkTouch = input.atkKey = false; input.vx = input.vy = 0; input.queue.length = 0; gainXp = () => {}; combo = () => {}; Object.assign(player, { hp: 1000, maxHp: 1000, iframes: 1e9, face: 0 });
+        for (const k of skills) player.skills[k] = 2; syncSlots(); Object.assign(auto, { on: true, off, told: true }); used = []; t0 = run.time = 100;
+        enemies = foes.map(([d, a]) => { const e = Object.assign(makeEnemy('slime', player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, 1), { aggro: true, wick: 1, spd: 0, dmg: 0, hp: 1e6, maxHp: 1e6, touchCd: 1e9, cd: 1e9 }); e.at = [e.x, e.y]; return e; }); return enemies;
+      };
+      const wait = s => { for (let i = 0; i < Math.round(s * 60); i++) { for (const e of enemies) { e.kx = e.ky = 0; [e.x, e.y] = e.at; } run.savedAt = run.time; U(1 / 60); state = 'play'; } }, names = () => used.map(v => v[0]).join();
+      // 切なら出ない。入なら、待ち時間が終わるたびに出る。続けて出す時は0.2秒あける
+      scene(['bolt', 'whirl'], [[60, 0]]); auto.on = false; wait(3); o.basic = [names()]; scene(['bolt'], [[60, 0]]); wait(8); o.basic.push(used.length, used.slice(1).every((v, i) => { const g = v[1] - used[i][1]; return g >= SKILLS.bolt.cd(2) - 0.02 && g < SKILLS.bolt.cd(2) + 0.15; }));
+      scene(['bolt', 'whirl', 'thunder'], [[60, 0]]); wait(1); o.basic.push(names(), used.slice(1).every((v, i) => v[1] - used[i][1] >= 0.19 && v[1] - used[i][1] < 0.35)); o.basic = o.basic.join(' ');
+      // 技ごとに、届く所では出て、遠いと出ない
+      const at = (k, d) => { scene([k], [[d, 0]]); wait(0.4); return names() ? 1 : 0; }; o.reach = ['vow', 'shield', 'lantern', 'orbit', 'bind', 'thunder', 'whirl', 'bolt'].map(k => k + [60, 120, 180, 250, 350, 450].map(d => at(k, d)).join('')).join(' ');
+      // まだ気づいていない敵・眠っている主・石像・壁の向こうには出さない
+      const quiet = f => { const e = scene(['bolt', 'thunder', 'whirl'], [[60, 0]]); f(e[0]); const en = updateEnemies; updateEnemies = () => {}; wait(1); updateEnemies = en; return names() || '-'; };
+      o.quiet = [quiet(e => { e.aggro = false; }), quiet(e => { e.state = 'sleep'; }), quiet(e => { e.state = 'statue'; }), quiet(e => { e.hp = 0; }), quiet(() => { const x = Math.floor((player.x + 40) / TILE); for (let y = 0; y < map.H; y++) map.t[y * map.W + x] = 0; enemies[0].at = [(x + 1) * TILE + 20, player.y]; })].join();
+      // 血の誓いはHPが減っていると出さない（背水なら、もう少し減っても出す）。盾は、弾が来ただけでも張る
+      const vow = (hp, evo) => { scene(['vow'], [[60, 0]]); player.hp = hp; player.evo.vow = evo; wait(0.4); return used.length; }; o.care = [vow(410, 0), vow(390, 0), vow(390, 2), vow(190, 2)].join(''); scene(['shield'], []); wait(0.4); o.care += used.length; eshots = [{ x: player.x + 150, y: player.y, vx: 0, vy: 0, r: 8, dmg: 1, life: 9, color: '#c58bff', lift: 0 }]; wait(0.3); o.care += used.length;
+      // 疾風: はじめは手で出す。自動にしても、進む先に敵がいて、着く所が安全な時だけ
+      const dash = (vx, vy, foe, hz, off = []) => { scene(['dash'], [foe], off); if (hz) hazards.push(hz()); input.vx = vx; input.vy = vy; U(1 / 60); const n = used.length; input.vx = input.vy = 0; return n; }; const end = () => player.x + SKILLS.dash.dist(2);
+      o.dash = [dash(1, 0, [140, 0]), dash(0, 0, [140, 0]), dash(-1, 0, [140, 0]), dash(0, 1, [140, 0]), dash(1, 0, [30, 0]), dash(1, 0, [140, 0], () => ({ k: 'circle', x: end(), y: player.y, r: 60, t: 0, max: 1, dmg: 0 })), dash(1, 0, [140, 0], () => ({ k: 'line', x: end(), y: player.y - 200, a: Math.PI / 2, len: 400, w: 30, t: 0, max: 1 })), dash(1, 0, [140, 0], () => ({ k: 'circle', x: player.x, y: player.y + 300, r: 60, t: 0, max: 1, dmg: 0 })), dash(1, 0, [140, 0], null, ['dash'])].join('');
+      // マウスで遊んでいても、自動の弾は近い敵へ飛ぶ。手で出した弾は、マウスの向きへ飛ぶ
+      { scene(['bolt'], [[100, 0]]); input.mode = 'mouse'; input.mouseSeen = true; camX = player.x; camY = player.y; input.mx = 10; input.my = VH / 2; U(1 / 60); const a = Math.sign(pshots[0].vx); pshots = []; auto.on = false; player.cds.bolt = 0; us('bolt'); o.aim = [a, Math.sign(pshots[0].vx), autoAim].join(); input.mode = 'touch'; }
+      // 重ね技になる技を先に出す。手で押した技も、そのまま出る
+      { const org = { ...DUO_DO }; let duo = 0; DUO_DO['bolt+lantern'] = () => { duo++; }; scene(['lantern', 'bolt', 'whirl'], [[60, 0]]); player.duo = 'bolt+lantern'; wait(0.5); o.duo = [names(), duo]; Object.assign(DUO_DO, org); scene(['bolt', 'whirl'], [[300, 0]], ['whirl']); wait(0.3); input.queue.push('whirl'); wait(0.1); o.duo.push(names()); o.duo = o.duo.join(' '); }
+      // 相手がいなくて使えない音を、くり返し鳴らさない
+      { const sx = sfx; let deny = 0; sfx = (n, ...a) => { if (n === 'deny') deny++; return sx(n, ...a); }; scene(['thunder', 'bind', 'orbit'], [[290, 0]]); wait(0.5); enemies = []; player.cds.thunder = 0; wait(2); o.deny = deny; sfx = sx; }
+      useSkill = us; Math.random = rand; window.update = U; return o;
+    });
+    check('技の自動: はじめは切で、疾風だけ手で出すようになっている', J(r.first) === '[false,"dash"]', J(r.first));
+    check('技の自動: 入れると、待ち時間が終わるたびに出る。切なら出ない。続けて出す時は0.2秒あける', r.basic === ' 4 true thunder,whirl,bolt true', r.basic);
+    check('技の自動: 届く所に敵がいる時だけ出す', r.reach === 'vow110000 shield110000 lantern111000 orbit110000 bind110000 thunder111100 whirl100000 bolt111110', r.reach);
+    check('技の自動: 気づいていない敵・眠っている主・石像・壁の向こうには出さない', r.quiet === '-,-,-,-,-', r.quiet);
+    check('技の自動: 血の誓いはHPが4割を切ると出さない（背水は2割）。盾は弾が来ると張る', r.care === '101001', r.care);
+    check('技の自動: 疾風は、進む先に敵がいて、着く所が安全な時だけ。外してあれば出さない', r.dash === '100000010', r.dash);
+    check('技の自動: 自動の弾は近い敵へ、手で出した弾はマウスの向きへ飛ぶ', r.aim === '1,-1,false', r.aim);
+    check('技の自動: 重ね技の相方を先に出し、手で押した技もそのまま出る', r.duo === 'lantern,bolt,whirl 1 bolt,whirl', r.duo);
+    check('技の自動: 使えない時の音を鳴らさない', r.deny === 0, r.deny);
+    // ボタン・キー・バッグのどれでも切り替わり、端末に残る。Space で技を出しても切り替わらない
+    await p.evaluate(() => { localStorage.removeItem(AUTO_KEY); }); await p.reload(); await p.waitForTimeout(100); await p.evaluate(() => { startRun(); endFall(); show('levelup', false); state = 'play'; run.pendingLv = 0; enemies = []; Object.assign(player.skills, { bolt: 2, whirl: 1, dash: 1 }); syncSlots(); input.mode = 'mouse'; applyInputMode(); updateHud(true); });
+    const on = () => p.evaluate(() => updateHud() ?? [auto.on, ...[...document.querySelectorAll('.autob')].map(b => b.getAttribute('aria-pressed') === String(auto.on))].map(Number).join('')), sw = [await on()];
+    await p.click('#skillbar .autob'); await p.waitForTimeout(60); sw.push(await on()); await p.keyboard.press('Space'); await p.waitForTimeout(60); sw.push(await on()); await p.keyboard.press('KeyT'); await p.waitForTimeout(60); sw.push(await on()); await p.keyboard.press('KeyT'); await p.waitForTimeout(60); sw.push(await on());
+    const say = await p.evaluate(() => [...document.querySelectorAll('.toast.au')].map(v => v.textContent).join('｜'));
+    const bag = await p.evaluate(() => { openBag(); const list = () => [...$('autos').children].map(v => v.textContent + (v.getAttribute('aria-pressed') === 'true' ? '*' : '')).join('｜'), L = [list()], tap = n => [...$('autos').children].find(v => v.textContent.startsWith(n)).click(); tap('疾風'); L.push(list()); tap('旋風斬'); tap('入'); L.push(list()); tap('切'); closeBag(); return L; });
+    await p.reload(); await p.waitForTimeout(100); const kept = await p.evaluate(() => JSON.stringify(auto)); const broken = []; for (const v of ['{', '{"on":true}', '{"on":true,"off":["none","bolt"]}', 'null']) { await p.evaluate(v => localStorage.setItem(AUTO_KEY, v), v); await p.reload(); await p.waitForTimeout(60); broken.push(await p.evaluate(() => `${auto.on}/${auto.off}`)); }
+    check('技の自動: ボタンでも T でも切り替わり、押した後に Space で技を出しても変わらない', sw.join() === '011,111,111,011,111', sw.join());
+    check('技の自動: 切り替えると知らせる（手で出す技の名前も）。知らせは1つだけ', say === '技の自動　入　敵が近いと、待ち時間の終わった技が出る（疾風は手で）', say);
+    check('技の自動: バッグで、自動で出す技を選べる', J(bag) === J(['入敵が近いと、待ち時間の終わった技が自動で出る*｜旋風斬自動*｜疾風手で出す｜灯火弾自動*', '入敵が近いと、待ち時間の終わった技が自動で出る*｜旋風斬自動*｜疾風自動*｜灯火弾自動*', '切押すと、待ち時間の終わった技が自動で出るようになる｜旋風斬手で出す｜疾風自動｜灯火弾自動']), J(bag));
+    check('技の自動: 選んだことが、開き直しても残る。こわれた保存でも止まらない', kept === '{"on":true,"off":["whirl"],"told":true}' && broken.join(' ') === 'false/dash false/dash true/bolt false/dash', J([kept, broken]));
+    const once = await p.evaluate(() => { const L = []; for (const told of [false, true]) { auto.told = told; startRun(); enemies = []; $('toasts').textContent = ''; run.pendingLv = 1; openLevelUp(); cardOpts[0] = { type: 'skill', k: 'bolt' }; cardsAt = -1e9; chooseCard(0); L.push([...document.querySelectorAll('.toast')].filter(v => v.textContent.startsWith('技の自動')).length); } return L.join(''); });
+    check('技の自動: 初めてスキルを覚えた時に、1度だけ知らせる', once === '10', once);
+    await c.close();
+    // どの画面の大きさでも、ほかのボタンや階段のボタンに重ならない。移動の指を置いたままでも切り替えられる
+    const fit30 = [];
+    for (const [width, height, touch] of [[1280, 720, false], [844, 390, true], [640, 360, true], [390, 844, true], [360, 640, true], [320, 568, true]]) {
+      const cb = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch }), b = await openGame(cb);
+      fit30.push(await b.evaluate(async touch => { const bad = new Set(), box = e => e.getBoundingClientRect(), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; startRun(); endFall(); enemies = []; run.pendingLv = 0; state = 'play'; input.mode = touch ? 'touch' : 'mouse'; applyInputMode(); for (const k of ['bolt', 'whirl', 'dash']) player.skills[k] = 2; syncSlots(); map.stairs = { x: player.x, y: player.y }; onStairs = true; updateHud(true);
+        const A = [...document.querySelectorAll('.autob')].filter(v => v.offsetParent); if (A.length !== 1) return '1つだけ見えるはず ' + A.length; const a = box(A[0]); if (a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight) bad.add('画面の外'); if (a.width < 44 || a.height < 44) bad.add('小さくて押しにくい');
+        for (const s of ['.tb', '.sk', '.hbtn', '#homeBtn', '#stairsBtn', '#mini', '#hpBar', '#xpBar']) for (const v of document.querySelectorAll(s)) if (v.offsetParent && hit(a, box(v))) bad.add('重なる ' + s + (v.id || ''));
+        if (touch) { const ev = (el, type, id, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true })); ev(cv, 'pointerdown', 1, 60, innerHeight - 90); ev(cv, 'pointermove', 1, 100, innerHeight - 90); const was = auto.on; ev(A[0], 'pointerdown', 2, a.left + 9, a.top + 9); ev(A[0], 'pointerup', 2, a.left + 9, a.top + 9); A[0].click(); readInput(); if (auto.on === was) bad.add('切り替わらない'); if (!(input.vx > 0.5)) bad.add('移動が止まる'); ev(cv, 'pointerup', 1, 100, innerHeight - 90); }
+        openBag(); for (const v of document.querySelectorAll('#autos .pair')) if (v.scrollWidth > v.clientWidth + 1 || v.scrollHeight > v.clientHeight + 1 || box(v).right > innerWidth || box(v).height < 44) bad.add('欄からはみ出す ' + v.textContent); if (document.querySelectorAll('#autos .pair').length !== 4) bad.add('欄の数'); closeBag(); return [...bad].join() || 'ok'; }, touch));
+      await cb.close();
+    }
+    check('技の自動: ボタンがどの画面の大きさでも重ならず、移動の指を置いたまま切り替えられ、バッグの欄も収まる', fit30.every(v => v === 'ok'), J(fit30));
+  }
+
+  // 31. iPhone で見つかった不具合: 下絵の消し残りが四角い線になる・ボタンの絵の長押しで画像のメニューが開く
+  {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), p = await openGame(c);
+    const r = await p.evaluate(() => {
+      const o = {}, U = update; window.update = () => {}; startWeapon = '短剣'; startRun(); endFall(); run.pendingLv = 0; gainXp = () => {}; player.iframes = 1e9; enemies = []; input.mode = 'touch';
+      // 下絵（scratch）から画面へ写すたびに、写す広さより1点以上外まで消してあり、その外まで下絵の中に収まっているか
+      const wipe = sctx.clearRect, draw = ctx.drawImage; let w = 0, n = 0, bad = 0, big = 0; sctx.clearRect = function (x, y, a, b) { w = x || y ? 0 : Math.min(a, b); return wipe.call(this, x, y, a, b); };
+      ctx.drawImage = function (im, ...a) { if (im === scratch) { n++; const S = Math.max(a[2], a[3]); big = Math.max(big, S); if (a[0] || a[1] || w < S + 1 || scratch.width < S + 1 || scratch.height < S + 1) bad++; w = 0; } return draw.call(this, im, ...a); };
+      const go = k => { for (let i = 0; i < k; i++) { U(1 / 60); state = 'play'; player.hp = player.maxHp; camX = player.x; camY = player.y; render(run.time * 1000, 1 / 60); } };
+      for (const kind of ['短剣', '片手剣', '戦斧', '大剣']) { player.eq.weapon.kind = kind; explodeAt(player.x + 40, player.y, 90, 0); impact('slam', player.x, player.y, 180); for (const vx of [1, -1]) { input.vx = vx; input.atk = true; go(40); input.atk = false; go(6); } } input.vx = 0; o.wipe = [n > 200, big > 320, bad].join(); ctx.drawImage = draw; delete sctx.clearRect;
+      // 絵は指を受けず、下のボタンが受ける（HUD・カード・バッグ・灯台の全部）
+      Object.assign(player.skills, { bolt: 2, whirl: 1, lantern: 1 }); syncSlots(); applyInputMode(); updateHud(true); const imgs = () => [...document.images].filter(v => getComputedStyle(v).pointerEvents !== 'none').length, under = v => { const b = v.getBoundingClientRect(), e = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return e && e.tagName !== 'IMG' ? e.closest('[id],.card,.cell')?.id || e.closest('.card,.cell')?.className.split(' ')[0] : 'IMG'; };
+      o.under = [...document.querySelectorAll('#tbtns .ic')].map(under).join(); let left = imgs(); run.pendingLv = 1; openLevelUp(); left += imgs(); o.under += ' ' + under(document.querySelector('#cards .ic')); show('levelup', false); state = 'play'; run.pendingLv = 0; player.bag = [makeItem(5)]; openBag(); left += imgs(); closeBag(); o.imgs = [document.images.length > 5, left].join();
+      const css = [...document.querySelectorAll('style')].map(v => v.textContent).join(''); o.css = [/body\{[^}]*-webkit-touch-callout:none/.test(css), /[\n}]img\{[^}]*-webkit-touch-callout:none/.test(css), /[\n}]img\{[^}]*-webkit-user-drag:none/.test(css)].join();
+      // 押し始めで、端末の長押しの動きを止める。攻撃は、押している間だけ続く
+      const t = $('tbAtk'), b = t.getBoundingClientRect(), x = b.x + 30, y = b.y + 30, touch = new Touch({ identifier: 1, target: t, clientX: x, clientY: y }), ts = new TouchEvent('touchstart', { touches: [touch], changedTouches: [touch], bubbles: true, cancelable: true }), pe = k => new PointerEvent(k, { pointerId: 5, pointerType: 'touch', clientX: x, clientY: y, bubbles: true, cancelable: true });
+      t.dispatchEvent(pe('pointerdown')); t.dispatchEvent(ts); readInput(); o.hold = [ts.defaultPrevented, input.atk]; t.dispatchEvent(pe('pointerup')); readInput(); o.hold.push(input.atk); o.hold = o.hold.join(); window.update = U; return o;
+    });
+    check('iPhone: 武器や斬撃の下絵は、写す広さより外まで消してから描く（前の効果が、四角い線になって残らない）', r.wipe === 'true,true,0', r.wipe);
+    check('iPhone: 絵は指を受けず、下のボタンが受ける（長押しで、画像のメニューが開かない）', r.imgs === 'true,0' && r.under === 'tbAtk,tbSkill1,tbSkill2,tbSkill3 card' && r.css === 'true,true,true', J([r.imgs, r.under, r.css]));
+    check('iPhone: 攻撃ボタンを押し続けても端末の長押しが働かず、離すと止まる', r.hold === 'true,true,false', r.hold);
+    await c.close();
   }
 
   check('ブラウザのエラーが出ていない', pageErrors.length === 0, pageErrors.slice(0, 3).join(' / '));
