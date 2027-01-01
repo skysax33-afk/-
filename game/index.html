@@ -146,7 +146,7 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
 .up .d{font-size:12px;color:var(--ash-dim);line-height:1.5;}
 .pips{display:flex;gap:3px;}
 .pips i{flex:1;height:4px;border-radius:2px;background:var(--line);}
-.pips i.on{background:var(--ember);}
+.pips i.on{background:var(--ember);} .pips i.half{background:linear-gradient(90deg,var(--ember) 50%,var(--line) 50%);}
 .up .btn{padding:7px 10px;font-size:13px;}
 .up .btn .c{color:var(--ember);}
 .howto{border:1px solid var(--line);border-radius:8px;padding:12px 16px;background:rgba(16,13,20,.6);font-size:13px;line-height:1.8;color:var(--ash-dim);}
@@ -360,7 +360,7 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
 .ui .up .t .ic{grid-area:1/1/3/2;width:48px;height:48px;background:#2b1d1c;outline:2px solid #6b4a35;}
 .ui .up .t .nm{grid-area:1/2;font-family:var(--font-display);font-size:17px;font-weight:400;} .ui .up .t small{grid-area:1/3;color:var(--ink2);font-size:13px;}
 .ui .pips{grid-area:2/2/3/4;gap:2px;height:24px;}
-.ui .pips i{opacity:.65;flex:none;width:16px;height:24px;border-radius:0;background:url(art/ui_candle.png) 0 0/32px 24px no-repeat;image-rendering:pixelated;} .ui .pips i.on{opacity:1;background:url(art/ui_candle.png) -16px 0/32px 24px no-repeat;}
+.ui .pips i{opacity:.65;flex:none;width:16px;height:24px;border-radius:0;background:url(art/ui_candle3.png) 0 0/48px 24px no-repeat;image-rendering:pixelated;} .ui .pips i.on{opacity:1;background-position:-32px 0;} .ui .pips i.half{opacity:1;background:url(art/ui_candle3.png) -16px 0/48px 24px no-repeat;}
 .ui .up .d{grid-area:3/1/4/5;color:var(--ink2);line-height:1.45;}
 .ui .up .btn{grid-area:1/4/3/5;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;font-size:14px;line-height:1.25;} .ui .up .btn .c{color:inherit;font-size:13px;}
 .ui .spine{display:block;position:absolute;top:-6px;bottom:-4px;left:50%;width:48px;margin-left:-24px;background:url(art/ui/spine.png) 0 0/48px 64px repeat-y;pointer-events:none;}
@@ -382,7 +382,7 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
   .ui .purse{flex-wrap:wrap;gap:8px;} .ui .purse>*{flex:1 1 auto;} .ui .startrow{flex-wrap:wrap;gap:4px 8px;} .ui .startrow .primary{flex:1;} .ui .sync{order:3;flex-basis:100%;text-align:right;} .ui .up{grid-template-columns:48px minmax(0,1fr) auto 88px;gap:2px 8px;}
 }
 
-@media (max-width:400px){.ui .pips{gap:0;} .ui .pips i{margin-right:-2px;}}
+@media (max-width:400px){.ui .pips{gap:0;} .ui .pips i{margin-right:-2px;}} @media (max-width:350px){.ui .pips i{margin-right:-5px;}}
 
 /* レベルアップ */
 .ui :is(#levelup,#road) .wrap{max-width:900px;gap:20px;padding-top:8vh;}
@@ -645,18 +645,21 @@ function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 
 // ================= 永続データ（灯台の強化） =================
 const SAVE_KEY = 'lantern-labyrinth-save-v1';
-// 値段は base × grow^段。1回の挑戦でほとんど買えてしまわないように、後ろの段ほど急に高くする
+// max=段の数 ／ per=1段で進む量 ／ 値段は base × grow^段（始めの段は安く、終わりの段ほど重い。全部で約80,000個）
+// 保存する数（meta.up・run.up）は「段 × per」。段を細かく分ける前の記録や、途中の挑戦が、そのままの強さで使える。効き目の計算も、この数のまま
 const UPGRADES = [
-  { key: 'hp',    name: '生命の灯',   max: 10, base: 20, grow: 1.7,  desc: l => `最大HP +${l * 8}%` },
-  { key: 'atk',   name: '鍛えた刃',   max: 10, base: 20, grow: 1.7,  desc: l => `攻撃力 +${l * 6}%` },
-  { key: 'def',   name: '硬い外套',   max: 10, base: 15, grow: 1.65, desc: l => `防御力 +${l * 3}` },
-  { key: 'light', name: '灯の広がり', max: 5,  base: 25, grow: 1.6,  desc: l => `照らす範囲 +${l * 8}%` },
-  { key: 'luck',  name: '幸運の灯',   max: 5,  base: 40, grow: 2.0,  desc: l => `珍しい装備が出やすくなる +${l * 10}%` },
-  { key: 'start', name: '熟練の記憶', max: 3,  base: 80, grow: 3.0,  desc: l => `Lv ${1 + l} から始める（カードも選べる）` },
-  { key: 'shard', name: '欠片の蒐集', max: 5,  base: 50, grow: 2.0,  desc: l => `灯火の欠片の獲得 +${l * 10}%` },
-  { key: 'revive',name: '不屈の灯',   max: 1,  base: 1000, grow: 1,  desc: l => l ? '1回の挑戦で1度だけ、倒れても復活する' : '1回の挑戦で1度だけ、倒れてもHP50%で復活' },
+  { key: 'hp',    name: '生命の灯',   max: 20, per: 0.5, base: 10, grow: 1.41, desc: v => `最大HP +${v * 8}%` },
+  { key: 'atk',   name: '鍛えた刃',   max: 20, per: 0.5, base: 10, grow: 1.41, desc: v => `攻撃力 +${v * 6}%` },
+  { key: 'def',   name: '硬い外套',   max: 20, per: 0.5, base: 8,  grow: 1.42, desc: v => `防御力 +${v * 3}` },
+  { key: 'light', name: '灯の広がり', max: 10, per: 0.5, base: 10, grow: 1.45, desc: v => `照らす範囲 +${v * 8}%` },
+  { key: 'luck',  name: '幸運の灯',   max: 10, per: 0.5, base: 18, grow: 1.55, desc: v => `珍しい装備が出やすくなる +${v * 10}%` },
+  { key: 'start', name: '熟練の記憶', max: 3,  per: 1,   base: 80, grow: 4,    desc: v => `Lv ${1 + v} から始める（カードも選べる）` },
+  { key: 'shard', name: '欠片の蒐集', max: 10, per: 0.5, base: 22, grow: 1.55, desc: v => `灯火の欠片の獲得 +${v * 10}%` },
+  { key: 'revive',name: '不屈の灯',   max: 1,  per: 1,   base: 3500, grow: 1,  desc: v => v ? '1回の挑戦で1度だけ、倒れても復活する' : '1回の挑戦で1度だけ、倒れてもHP50%で復活' },
 ];
 function upCost(u, lv) { return Math.round(u.base * Math.pow(u.grow, lv)); }
+// 保存した数 → 段
+const upLv = (u, v) => clamp(Math.floor((typeof v === 'number' && v > 0 ? v : 0) / u.per + 1e-9), 0, u.max);
 function defaultMeta() { return { v: 1, shards: 0, up: {}, best: 0, runs: 0, kills: 0, bosses: 0, updatedAt: 0 }; }
 const num = (v, d = 0) => (typeof v === 'number' && isFinite(v) && v >= 0) ? Math.floor(v) : d;
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -665,7 +668,7 @@ function sanitizeMeta(o) {
   const m = defaultMeta();
   m.shards = num(o.shards); m.best = num(o.best); m.runs = num(o.runs); m.kills = num(o.kills); m.bosses = num(o.bosses);
   m.updatedAt = num(o.updatedAt);
-  if (o.up && typeof o.up === 'object') for (const u of UPGRADES) m.up[u.key] = clamp(num(o.up[u.key]), 0, u.max);
+  if (o.up && typeof o.up === 'object') for (const u of UPGRADES) m.up[u.key] = upLv(u, o.up[u.key]) * u.per;
   return m;
 }
 // 2つの記録を合わせる。前に合わせた時点（base）から自分が進めた分だけを、相手の記録（theirs）に足すので、
@@ -676,8 +679,8 @@ function mergeMeta(mine, base, theirs) {
   for (const k of ['shards', 'runs', 'kills', 'bosses']) m[k] = Math.max(0, theirs[k] + mine[k] - base[k]);
   m.best = Math.max(mine.best, theirs.best); m.updatedAt = Math.max(mine.updatedAt, theirs.updatedAt);
   for (const u of UPGRADES) {
-    const lv = (theirs.up[u.key] || 0) + (mine.up[u.key] || 0) - (base.up[u.key] || 0);
-    m.up[u.key] = clamp(lv, 0, u.max);
+    const lv = upLv(u, theirs.up[u.key]) + upLv(u, mine.up[u.key]) - upLv(u, base.up[u.key]);
+    m.up[u.key] = clamp(lv, 0, u.max) * u.per;
     for (let i = u.max; i < lv; i++) m.shards += upCost(u, u.max - 1); // 両方で買って上限を超えた分は欠片で返す
   }
   return m;
@@ -2908,7 +2911,7 @@ function loadArt(k, src = `art/${k}.png`) {
 }
 for (const k of ART_NAMES) loadArt(k);
 // 画面の部品の絵。1つでも読めなければ html.ui を外して、線と色だけの見た目に戻す（読めるまでの間も html.ui のまま待つ）
-const UI_ART = ['ui_logo', 'ui_round_big', 'ui_round', 'ui_map', 'ui_candle', 'ui_marks', 'ui_lamp', 'ui_banner', 'ui_result', 'ui_metal', 'ui_props', 'ui_duo_ring', 'ui_duo_frame', 'ui_auto',
+const UI_ART = ['ui_logo', 'ui_round_big', 'ui_round', 'ui_map', 'ui_candle3', 'ui_marks', 'ui_lamp', 'ui_banner', 'ui_result', 'ui_metal', 'ui_props', 'ui_duo_ring', 'ui_duo_frame', 'ui_auto',
   ...['wood', 'paper', 'bar', 'boss', 'plate', 'ground1', 'book', 'spine', 'bag', 'card1', 'card2', 'card3', 'btn1', 'btn2', 'btn3', 'btn4', 'btn5', 'btn6', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'fill1', 'fill2', 'fill3', 'skill1', 'skill2'].map(n => 'ui/' + n)];
 const UI_IMG = UI_ART.map(k => { const im = new Image(); im.onerror = () => document.documentElement.classList.remove('ui'); im.src = `art/${k}.png`; return im; });
 // 画面の部品に入れる絵。読めていなければ null（文字だけで出す）
@@ -4429,21 +4432,21 @@ function renderBase() {
   renderArms();
   const box = $('ups'); box.textContent = '';
   for (const u of UPGRADES) {
-    const lv = meta.up[u.key] || 0, maxed = lv >= u.max, cost = upCost(u, lv);
+    const lv = upLv(u, meta.up[u.key]), maxed = lv >= u.max, cost = upCost(u, lv);
     const card = document.createElement('div'); card.className = 'up';
     const t = document.createElement('div'); t.className = 't'; const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = u.name;
     const sm = document.createElement('small'), icon = artImg('icon_up_' + u.key); sm.textContent = `${lv} / ${u.max}`; if (icon) t.append(icon); t.append(nm, sm);
     const pips = document.createElement('div'); pips.className = 'pips';
-    for (let i = 0; i < u.max; i++) { const p = document.createElement('i'); if (i < lv) p.className = 'on'; pips.append(p); }
+    const each = u.max > 10 ? 2 : 1; for (let i = 0; i < u.max / each; i++) { const p = document.createElement('i'), n = lv - i * each; if (n > 0) p.className = n >= each ? 'on' : 'half'; pips.append(p); } // ろうそくは10本まで。段が多い物は2段で1本（1段目は小さい火）
     const d = document.createElement('div'); d.className = 'd';
-    d.textContent = lv ? `今：${u.desc(lv)}` + (maxed ? '' : ` → 次：${u.desc(lv + 1)}`) : `次：${u.desc(1)}`;
+    d.textContent = lv ? `今：${u.desc(lv * u.per)}` + (maxed ? '' : ` → 次：${u.desc((lv + 1) * u.per)}`) : `次：${u.desc(u.per)}`;
     if (u.key === 'revive') d.textContent = '1回の挑戦で1度だけ、倒れてもHP50%で復活する' + (lv ? '（習得済み）' : '');
     const b = document.createElement('button'); b.className = 'btn';
     if (maxed) { b.textContent = '強化済み'; b.disabled = true; }
     else {
       b.append('強化する　'); const c = document.createElement('span'); c.className = 'c'; c.textContent = `欠片 ${fmt(cost)}`; b.append(c);
       b.disabled = meta.shards < cost;
-      b.addEventListener('click', () => { if (meta.shards < cost) return; meta.shards -= cost; meta.up[u.key] = lv + 1; sfx('upgrade'); saveMeta(); renderBase(); });
+      b.addEventListener('click', () => { if (meta.shards < cost) return; meta.shards -= cost; meta.up[u.key] = (lv + 1) * u.per; sfx('upgrade'); saveMeta(); renderBase(); });
     }
     card.append(t, pips, d, b); box.append(card);
   }

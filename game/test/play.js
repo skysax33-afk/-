@@ -440,7 +440,7 @@ window.__t = {
     await buy(b, '生命の灯');
     await a.evaluate(() => { run.shards = 500; endRun('retreat'); $('btnResBack').click(); });
     const a1 = await rec(a);
-    check('記録: 2つのタブで開いても、二重に増えず買った強化も消えない', b1.shards === 300 && a1.shards === 480 && a1.runs === 1 && a1.hp === 1, `後のタブ ${J(b1)} → 先のタブ ${J(a1)}`);
+    check('記録: 2つのタブで開いても、二重に増えず買った強化も消えない', b1.shards === 300 && a1.shards === 490 && a1.runs === 1 && a1.hp === 0.5, `後のタブ ${J(b1)} → 先のタブ ${J(a1)}`);
     await c.close();
   }
   {
@@ -464,22 +464,22 @@ window.__t = {
     check('記録: 2台で遊ぶと、両方の欠片が足される', cloud.shards === 600 && cloud.runs === 2, J(cloud));
     await buy(pc, '生命の灯'); await pc.waitForTimeout(150);
     await buy(phone, '鍛えた刃'); await phone.waitForTimeout(150);
-    check('記録: 2台で別々に買った強化が、どちらも残る', cloud.shards === 560 && cloud.up.hp === 1 && cloud.up.atk === 1, J(cloud));
+    check('記録: 2台で別々に買った強化が、どちらも残る', cloud.shards === 580 && cloud.up.hp === 0.5 && cloud.up.atk === 0.5, J(cloud));
     await pc.reload(); await pc.waitForTimeout(300); await phone.reload(); await phone.waitForTimeout(300);
     const r1 = await rec(pc), r2 = await rec(phone);
-    check('記録: 2台とも開き直すと同じ記録になり、増えも減りもしない', J(r1) === J(r2) && r1.shards === 560 && r1.runs === 2 && cloud.shards === 560, `${J(r1)} / ${J(r2)}`);
+    check('記録: 2台とも開き直すと同じ記録になり、増えも減りもしない', J(r1) === J(r2) && r1.shards === 580 && r1.runs === 2 && cloud.shards === 580, `${J(r1)} / ${J(r2)}`);
     // クラウドが古い控えしか返さないときは書き込まず、つながったら足す
     await pc.evaluate(() => { window.__stale = true; }); await finish(pc, 40); await pc.waitForTimeout(150);
     const held = cloud.shards, note = await pc.evaluate(() => $('syncNote').textContent);
     await pc.evaluate(() => { window.__stale = false; saveMeta(); }); await pc.waitForTimeout(150);
-    check('記録: クラウドを確かめられない間は上書きせず、後で足す', held === 560 && note === 'この端末に保存' && cloud.shards === 600, `その間 ${held}・表示「${note}」→ 後 ${cloud.shards}`);
+    check('記録: クラウドを確かめられない間は上書きせず、後で足す', held === 580 && note === 'この端末に保存' && cloud.shards === 620, `その間 ${held}・表示「${note}」→ 後 ${cloud.shards}`);
     // 直す前の版で保存した端末（合わせた記録なし）は、今までどおり新しい方を使う
     const old = await device({ v: 1, shards: 90, up: {}, best: 3, runs: 1, kills: 5, bosses: 0, updatedAt: 1000 });
     const r3 = await rec(old);
-    check('記録: 前の版の古い保存が残る端末でも、クラウドの記録を使い二重に足さない', r3.shards === 600 && cloud.shards === 600, J(r3));
+    check('記録: 前の版の古い保存が残る端末でも、クラウドの記録を使い二重に足さない', r3.shards === 620 && cloud.shards === 620, J(r3));
     // 残り1段の強化を両方で買ったら、余分に払った欠片を返す
-    const refund = await pc.evaluate(() => { const cost = upCost(UPGRADES.find(u => u.key === 'revive'), 0), b = defaultMeta(); b.shards = 5000; const x = clone(b), y = clone(b); for (const o of [x, y]) { o.shards -= cost; o.up.revive = 1; } const m = mergeMeta(x, b, y); return { shards: m.shards + cost, revive: m.up.revive }; });
-    check('記録: 両方で買って上限を超えた分は欠片で返す', refund.shards === 5000 && refund.revive === 1, J(refund));
+    const refund = await pc.evaluate(() => { const cost = upCost(UPGRADES.find(u => u.key === 'revive'), 0), b = defaultMeta(); b.shards = 9000; const x = clone(b), y = clone(b); for (const o of [x, y]) { o.shards -= cost; o.up.revive = 1; } const m = mergeMeta(x, b, y); return { shards: m.shards + cost, revive: m.up.revive }; });
+    check('記録: 両方で買って上限を超えた分は欠片で返す', refund.shards === 9000 && refund.revive === 1, J(refund));
     for (const p of [pc, phone, old]) await p.context().close();
   }
   {
@@ -1072,7 +1072,7 @@ window.__t = {
       const note = v => { player.mods.leech = v; computeStats(); openBag(); const t = $('statList').textContent; closeBag(); return t.includes('1秒に最大HPの3%まで'); }; o.note = [note(0), note(0.02)].join(' ');
       // 灯台の強化の値段: 1段目・最後の段・全部
       o.cost = UPGRADES.map(u => `${u.key} ${upCost(u, 0)}〜${upCost(u, u.max - 1)}`).join('、'); o.total = UPGRADES.reduce((a, u) => { for (let i = 0; i < u.max; i++) a += upCost(u, i); return a; }, 0);
-      endRun('retreat'); meta = defaultMeta(); meta.shards = 100; meta.up = { hp: 2, start: 1 }; $('btnResBack').click(); renderBase();
+      endRun('retreat'); meta = defaultMeta(); meta.shards = 80; meta.up = { hp: 2, start: 1 }; $('btnResBack').click(); renderBase();
       const at = n => [...document.querySelectorAll('.up')].find(u => u.textContent.includes(n)).querySelector('button'); o.shop = [at('生命の灯').textContent, at('熟練の記憶').disabled]; at('生命の灯').click(); o.shop.push(meta.shards, meta.up.hp, at('生命の灯').disabled);
       return o;
     });
@@ -1082,8 +1082,23 @@ window.__t = {
     check('難しさ: 主6体のHPと攻撃は決めた数字で、2周目は1.3倍', r.boss === '855/18.0 1120/20.0 1200/22.0 1350/26.0 1144/20.0 1560/28.0 1112/23.4', r.boss);
     check('難しさ: 吸血の回復は1秒に最大HPの3%まで。上限より少ない回復は減らない', r.leech.every(Boolean) && r.full === '1000 520', J([r.leech, r.full]));
     check('難しさ: 吸血の上限を、カードとバッグに書く（吸血が無いときはバッグに出さない）', r.card === '与えたダメージの2%を回復（1秒に最大HPの3%まで）' && r.note === 'false true', J([r.card, r.note]));
-    check('難しさ: 灯台の強化の値段', r.cost === 'hp 20〜2372、atk 20〜2372、def 15〜1360、light 25〜164、luck 40〜640、start 80〜720、shard 50〜800、revive 1000〜1000', J([r.cost, r.total]));
-    check('難しさ: 灯台では値段どおりに欠片が減り、足りなければ押せない', J(r.shop) === '["強化する　欠片 58",true,42,3,true]', J(r.shop));
+    check('難しさ: 灯台の強化の値段（全部で約8万）', r.cost === 'hp 10〜6842、atk 10〜6842、def 8〜6260、light 10〜283、luck 18〜930、start 80〜1280、shard 22〜1136、revive 3500〜3500' && r.total === 79979, J([r.cost, r.total]));
+    check('難しさ: 灯台では値段どおりに欠片が減り、足りなければ押せない', J(r.shop) === '["強化する　欠片 40",true,40,2.5,true]', J(r.shop));
+    // 段を細かく分ける前の記録（1段＝今の2段）が、そのままの強さで使える
+    const cut = await p.evaluate(() => {
+      const o = {}, old = { hp: 10, atk: 7, def: 6, light: 5, luck: 5, start: 3, shard: 5, revive: 1 }, lv = m => UPGRADES.map(u => upLv(u, m.up[u.key])).join(), keep = meta; o.same = JSON.stringify(sanitizeMeta({ up: old }).up) === JSON.stringify(old); o.lv = lv(sanitizeMeta({ up: old }));
+      const odd = { hp: 7.5, atk: 7.3, def: 99, light: -2, luck: 'x', start: 2.5, shard: null, revive: 0.5 }; o.odd = UPGRADES.map(u => sanitizeMeta({ up: odd }).up[u.key]).join();
+      // 強さ: 前の10段＝今の20段で、HP +80%・攻撃 +60%・防御 +30。1段は、その20分の1
+      const st = up => { meta = Object.assign(defaultMeta(), { up }); newRun(); return [player.maxHp, player.stats.atk, player.stats.def]; }, z = st({}), a = st({ hp: 10, atk: 10, def: 10 }), b = st({ hp: 0.5, atk: 0.5, def: 0.5 }); o.power = [a[0] / z[0], a[1] / z[1], a[2] - z[2], b[0] / z[0], b[1] / z[1], b[2] - z[2]].map(v => v.toFixed(2)).join();
+      // 2台で1段ずつ買うと、2段になる。上限を超えた分は、最後の段の値段で返す
+      const B = Object.assign(defaultMeta(), { shards: 100, up: { hp: 3, atk: 9.5 } }), X = clone(B), Y = clone(B); X.up.hp = 3.5; Y.up.hp = 3.5; X.up.atk = Y.up.atk = 10; const M = mergeMeta(X, B, Y); o.merge = [M.up.hp, M.up.atk, M.shards - 100].join();
+      // 画面: ろうそくは10本までで、段が多い物は2段で1本。数字と説明も、今の段で出る
+      meta = Object.assign(defaultMeta(), { shards: 9, up: { hp: 3.5, light: 1.5, start: 3 } }); renderBase(); const at = n => [...document.querySelectorAll('.up')].find(u => u.textContent.includes(n)), pip = n => [...at(n).querySelectorAll('.pips i')].map(v => ({ on: 2, half: 1 })[v.className] ?? 0).join(''); o.show = [at('生命の灯').querySelector('small').textContent, pip('生命の灯'), at('生命の灯').querySelector('.d').textContent, pip('灯の広がり'), pip('熟練の記憶'), at('熟練の記憶').querySelector('button').textContent].join('｜'); meta = keep; renderBase(); return o;
+    });
+    check('灯台の強化: 段を細かく分ける前の記録が、そのままの強さで使える。半端な数や、こわれた数は直す', cut.same && cut.lv === '20,14,12,10,10,3,10,1' && cut.odd === '7.5,7,10,0,0,2,0,0', J([cut.same, cut.lv, cut.odd]));
+    check('灯台の強化: 上げ切った時の強さは前と同じで、1段の伸びは半分', cut.power === '1.80,1.60,30.00,1.04,1.03,1.50', cut.power);
+    check('灯台の強化: 2台で1段ずつ買うと2段になり、上限を超えた分は返る', cut.merge === '4,10,6842', cut.merge);
+    check('灯台の強化: ろうそくは10本までで、半分の段は小さい火。数字と説明も今の段で出る', cut.show === '7 / 20｜2221000000｜今：最大HP +28% → 次：最大HP +32%｜2220000000｜222｜強化済み', cut.show);
     await c.close();
   }
 
