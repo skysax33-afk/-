@@ -245,10 +245,17 @@ static func quest_messages(sim: Sim, survey: Dictionary, feedback: PackedStringA
 8. 名前は日本語の名前で書き、文章の中に id や英語を書かない。""" % [motive["name"], " / ".join(PackedStringArray(motive["verbs"]))])
 	if not follow.is_empty():
 		l.append("9. follows に選んだ出来事の結果を受けた依頼にする。ふつうは先頭の、済ませた依頼を選ぶ。その出来事の「関わるid」をひとつ以上、giver・incident・steps に必ず使い、前と違う手順にする。request で前の出来事に触れる。")
+	# 小さなモデルは長い指示の途中を落としやすいので、必ず守ることだけを最後にくり返す
+	var must: PackedStringArray = []
+	if not follow.is_empty():
+		must.append("きっかけは %s。giver・incident・steps のどこかに %s のどれかを入れる。" % [follow[0]["id"], "・".join(PackedStringArray(QuestChecker.event_ids(sim, follow[0])))])
+	var strong: Array = survey.get("powers", {}).keys()
+	if not strong.is_empty():
+		must.append("steps に、能力が効く次のどれかを入れる: %s" % "、".join(PackedStringArray(strong.map(func(k: String) -> String: return k.replace(":", " ")))))
+	must.append("steps の type に %s のどれかを入れる。" % " / ".join(PackedStringArray(motive["verbs"])))
 	var messages := [
 		{"role": "system", "content": "\n".join(l)},
-		{"role": "user", "content": "この主人公への最初の依頼を、JSONで返してください。" if follow.is_empty() else
-			"この主人公への次の依頼を、JSONで返してください。きっかけは %s です。giver か steps に %s のどれかを必ず入れてください。" % [follow[0]["id"], "・".join(PackedStringArray(QuestChecker.event_ids(sim, follow[0])))]},
+		{"role": "user", "content": "この主人公への%s依頼を、JSONで返してください。必ず守ること:\n- %s" % ["最初の" if follow.is_empty() else "次の", "\n- ".join(must)]},
 	]
 	_add_feedback(messages, feedback)
 	return messages
