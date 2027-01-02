@@ -53,8 +53,25 @@ static func build(world: WorldData, raw: Dictionary, source_text: String) -> Dic
 	var motive_text := world.localize(TextTools.sentence(motive.get("text", ""), 120))
 	if not TextTools.is_japanese(motive_text):
 		errors.append("motive.text を日本語の文で書いてください。")
-	hero["motive"] = {"kind": kind, "about": about, "text": motive_text}
+	hero["motive"] = {"kind": kind, "about": _motive_target(world, about, motive_text, source_text), "text": motive_text}
 	return {"ok": errors.is_empty(), "hero": hero, "errors": errors}
+
+
+## 目的の文に出てこない人が対象に選ばれていたら、文に出てくる人か、文にいちばん近い事件に直す
+static func _motive_target(world: WorldData, about: String, motive_text: String, source_text: String) -> String:
+	if world.incidents.has(about) or motive_text.contains(world.npcs[about]["name"]):
+		return about
+	for id: String in world.npcs:
+		if motive_text.contains(world.npcs[id]["name"]):
+			return id
+	var best := ""
+	var best_score := -1
+	for id: String in world.incidents:
+		var score := TextTools.shared_pairs(world.incidents[id]["name"] + world.incidents[id]["facts"], motive_text + source_text)
+		if score > best_score:
+			best = id
+			best_score = score
+	return best
 
 
 static func _collect(world: WorldData, rows: Variant, source_text: String, is_ability: bool, hero: Dictionary, errors: PackedStringArray) -> void:

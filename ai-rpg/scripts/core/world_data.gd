@@ -5,6 +5,8 @@ extends RefCounted
 const DIR := "res://data/worlds"
 const PERIOD_DIVISORS: Array[int] = [1, 2, 3, 4, 6, 8, 12, 24]
 
+static var load_errors: PackedStringArray = []     ## 読み込めなかったファイルと理由。世界選択の画面に出す
+
 var raw: Dictionary
 var id: String
 var name: String
@@ -31,22 +33,25 @@ var _silent: PackedByteArray
 
 
 static func list_paths() -> Array[String]:
-	var paths: Array[String] = []
-	for file in DirAccess.get_files_at(DIR):
-		if file.ends_with(".json"):
-			paths.append(DIR.path_join(file))
-	# 配布ビルドでは、実行ファイルの隣の worlds フォルダに置いた JSON も読む
+	var paths := _json_in(DIR)
+	# 配布ビルドでは、実行ファイルの隣の worlds フォルダに置いた JSON も、あとに続けて読む
 	if not OS.has_feature("editor"):
-		var extra := OS.get_executable_path().get_base_dir().path_join("worlds")
-		if DirAccess.dir_exists_absolute(extra):
-			for file in DirAccess.get_files_at(extra):
-				if file.ends_with(".json"):
-					paths.append(extra.path_join(file))
+		paths.append_array(_json_in(OS.get_executable_path().get_base_dir().path_join("worlds")))
+	return paths
+
+
+static func _json_in(dir: String) -> Array[String]:
+	var paths: Array[String] = []
+	if DirAccess.dir_exists_absolute(dir):
+		for file in DirAccess.get_files_at(dir):
+			if file.ends_with(".json"):
+				paths.append(dir.path_join(file))
 	paths.sort()
 	return paths
 
 
 static func load_all() -> Array[WorldData]:
+	load_errors.clear()
 	var list: Array[WorldData] = []
 	for path in list_paths():
 		var world := WorldData.load_from(path)
@@ -67,10 +72,12 @@ static func load_from(path: String) -> WorldData:
 	var data := Rules.read_json(path)
 	if data.is_empty():
 		push_error("世界データを読めません: %s" % path)
+		load_errors.append("%s: JSON として読めません" % path.get_file())
 		return null
 	var errors := WorldData.check_raw(data)
 	if not errors.is_empty():
 		push_error("世界データに誤りがあります: %s\n%s" % [path, "\n".join(errors)])
+		load_errors.append("%s: %s" % [path.get_file(), errors[0]])
 		return null
 	return WorldData.new(data)
 
@@ -254,21 +261,18 @@ func label(any_id: String) -> String:
 
 ## AI の文章に混ざった ID を、画面に出せる名前に直す
 func localize(text: String) -> String:
-	var re := RegEx.create_from_string("[（(]?[a-z]+(_[a-z]+)*[）)]?")
+	var re := RegEx.create_from_string(" ?([（(]?)([a-z]+(?:_[a-z]+)*)([）)]?) ?")
 	var out := ""
 	var at := 0
 	for m in re.search_all(text):
-		var found := m.get_string()
-		var word := found.lstrip("（(").rstrip("）)")
+		var word := m.get_string(2)
 		var known := label(word)
 		if word.length() < 3 or (known == word and not "_" in word):
 			continue
 		out += text.substr(at, m.get_start() - at)
-		# 「裁きの台帳（bell_ledger）」のような注記は落とし、文の部品になっている ID は名前にする
-		if found == word and known != word:
-			out += known
-		elif found != word and not (found[0] in "（(" and found[-1] in "）)"):
-			out += found.replace(word, known if known != word else "")
+		# 「裁きの台帳（bell_ledger）」のような注記は落とす。文の部品なら名前にし、存在しない ID は「それ」とする
+		if m.get_string(1) == "" or m.get_string(3) == "":
+			out += m.get_string(1) + (known if known != word else "それ") + m.get_string(3)
 		at = m.get_end()
 	return out + text.substr(at)
 

@@ -18,6 +18,7 @@ func _ready() -> void:
 	var scroll := ScrollContainer.new()
 	UiKit.place(scroll, 48, 116, 1184, 520)
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
 	add_child(scroll)
 	var row := UiKit.hbox(20)
 	scroll.add_child(row)
@@ -29,6 +30,10 @@ func _ready() -> void:
 	var back := UiKit.button("タイトルへ戻る", main.show_title)
 	back.position = Vector2(48, 654)
 	add_child(back)
+	if not WorldData.load_errors.is_empty():
+		var bad := UiKit.label("読み込めなかった世界　" + "　".join(WorldData.load_errors), 14, UiKit.BAD)
+		bad.position = Vector2(220, 662)
+		add_child(bad)
 	if first != null:
 		first.grab_focus()
 	else:

@@ -87,6 +87,18 @@ static func is_grounded(quote: String, source: String) -> bool:
 	return hit / float(q.length() - 1) >= 0.6
 
 
+## 2つの文に共通する、2文字の並びの数。似た話題かどうかの目安。
+static func shared_pairs(a: String, b: String) -> int:
+	var x := normalize(a)
+	var y := normalize(b)
+	var seen := {}
+	for i in x.length() - 1:
+		var pair := x.substr(i, 2)
+		if y.contains(pair):
+			seen[pair] = true
+	return seen.size()
+
+
 ## RichTextLabel に AI の文章を入れるときの無害化
 static func bb(text: String) -> String:
 	return text.replace("[", "[lb]")

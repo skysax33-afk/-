@@ -339,7 +339,12 @@ func _test_build() -> void:
 	check(r["hero"]["past"] == "夜警隊を追われた。", "途中で切れた文を、最後の句点までに整える")
 	check(TextTools.sentence("「「台帳が一枚足りません」」", 100) == "台帳が一枚足りません" and TextTools.sentence("「行くぞ」と彼は「言った」", 100) == "「行くぞ」と彼は「言った」", "外側のかぎ括弧だけを外す")
 	check(bell.localize("台帳（bell_ledger）を読み、archiveへ行く。") == "台帳を読み、記録庫へ行く。", "文章に混ざったIDを、名前に直す（%s）" % bell.localize("台帳（bell_ledger）を読み、archiveへ行く。"))
+	check(bell.localize("metal_shard に基づき、NPCのmina（友人）と話す。") == "それに基づき、NPCのミナ（友人）と話す。", "存在しないIDも、文章には残さない（%s）" % bell.localize("metal_shard に基づき、NPCのmina（友人）と話す。"))
 	check("poor_speech" in Prompts.hero_messages(bell, "話すのは苦手だ。", [])[1]["content"], "見落としやすい弱点の手がかりを、AIに渡す")
+	raw = Samples.guard_hero()
+	raw["motive"] = {"kind": "reclaim", "about": "helma", "text": "鐘の余分な一打の夜に荷が運び出された件を暴き、名誉を取り戻したい。"}
+	r = HeroBuilder.build(bell, raw, Samples.guard_text())
+	check(r["hero"]["motive"]["about"] == "extra_toll", "目的の文に出てこない人が対象なら、話の近い事件に直す（%s）" % r["hero"]["motive"]["about"])
 	r = HeroBuilder.build(bell, {}, "てすと")
 	check(not r["ok"], "空の返答でも落ちずに、理由を返す（%d件）" % r["errors"].size())
 
