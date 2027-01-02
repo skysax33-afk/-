@@ -52,6 +52,23 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px;}
 .hbtn{width:40px;height:40px;border-radius:6px;border:1px solid var(--line);background:rgba(22,19,28,.85);font-size:11px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1.1;text-align:center;}
 .hbtn:active{background:var(--stone2);}
 
+#candle{position:relative;height:30px;margin:-4px 0 0 2px;--w:1;}
+#candle .wax{position:absolute;left:0;bottom:2px;height:10px;width:calc(var(--w) * (100% - 24px));min-width:3px;border-radius:2px;background:linear-gradient(#f0e2bc,#c9a873 60%,#7d5f40);}
+#candle .fl{position:absolute;left:calc(var(--w) * (100% - 24px) - 2px);bottom:1px;width:12px;height:18px;border-radius:50% 50% 45% 45%;background:radial-gradient(circle at 50% 70%,#fff3c9,#ffb054 45%,rgba(217,119,43,0) 72%);}
+#candle b{position:absolute;right:0;bottom:0;font-size:13px;line-height:14px;color:#ff8a7a;font-variant-numeric:tabular-nums;text-shadow:1px 1px 0 #0b0709;}
+html.ui #candle .wax{height:16px;bottom:0;border-radius:0;background:url(art/ui/wax.png) 100% 0/32px 16px;image-rendering:pixelated;box-shadow:1px 1px 0 #0b0709,-1px 0 0 #0b0709,0 -1px 0 #0b0709;}
+html.ui #candle .fl{width:16px;height:24px;bottom:5px;left:calc(var(--w) * (100% - 24px) - 7px);border-radius:0;background:url(art/ui_flame.png) 0 0/64px 24px;image-rendering:pixelated;animation:flame .5s steps(4) infinite;} @keyframes flame{to{background-position:-64px 0;}}
+html.ui #candle.low .fl{animation:flame .24s steps(4) infinite,gutter .28s steps(2) infinite;}
+#candle.low .wax{filter:saturate(1.3) brightness(.9);} #candle.low .fl{animation:gutter .28s steps(2) infinite;} @keyframes gutter{50%{opacity:.45;}}
+#candle.eaten .wax{filter:hue-rotate(-70deg) saturate(1.5) brightness(.95);} #candle.eaten .fl,html.ui #candle.eaten .fl{filter:hue-rotate(-75deg);animation:flame .2s steps(4) infinite;}
+#candle.out .wax,#candle.out .fl{display:none;} #candle.out b{right:auto;left:0;color:#9fb4e8;}
+#chain{position:absolute;right:calc(14px + var(--sr));top:calc(174px + var(--st));width:80px;text-align:center;--p:1;--t:0;transition:opacity .25s;}
+#chain i{display:block;width:80px;height:80px;background:radial-gradient(circle,#1b1215 0 20px,rgba(255,154,74,calc(.25 + var(--t) * .15)) 22px 27px,rgba(255,120,40,0) 40px);}
+html.ui #chain i{background:url(art/ui_chain.png) calc(var(--t) * -80px) 0/400px 80px no-repeat;image-rendering:pixelated;}
+#chain b{position:absolute;left:0;right:0;top:0;line-height:80px;font-family:var(--font-display);font-size:22px;color:#ffe2b8;text-shadow:2px 2px 0 #0b0709;font-variant-numeric:tabular-nums;}
+#chain span{display:block;margin-top:-6px;font-size:12px;color:var(--ash);text-shadow:1px 1px 0 #0b0709;}
+#chain em{display:block;height:4px;margin:3px 14px 0;background:linear-gradient(90deg,#ffb054,#ff7a3c) 0 0/calc(var(--p) * 100%) 100% no-repeat,#2a2028;}
+#chain.pop b{animation:pop .18s;} @keyframes pop{40%{transform:scale(1.35);}}
 #bossWrap{position:absolute;top:calc(14px + var(--st));left:50%;transform:translateX(-50%);width:min(420px,40vw);text-align:center;}
 #bossName{font-family:var(--font-display);font-size:13px;letter-spacing:.1em;color:var(--ash);margin-bottom:4px;text-shadow:0 0 6px #000;}
 #bossBar{height:12px;}
@@ -104,6 +121,8 @@ button:focus-visible{outline:2px solid var(--ember);outline-offset:2px;}
 #tbSkill3{right:12px;bottom:104px;width:60px;height:60px;}
 #tbAtk .ic{width:48px;height:48px;}
 
+/* 遊ばれ方の記録（人に配る版だけ） */
+#askRec{z-index:30;background:#07060b;padding-bottom:0;} .asktext{font-size:15px;line-height:1.75;text-align:left;max-width:560px;margin:0 auto;} .asktext p{margin:0 0 10px;} .asktext b{color:var(--ember);font-weight:400;} .askbtns{display:flex;gap:14px;justify-content:center;position:sticky;bottom:0;padding:10px 0 12px;background:#07060b;} .askbtns .btn{flex:1;max-width:220px;min-height:52px;} .recrow{text-align:center;} .recrow p{font-size:12px;color:var(--ash-dim);margin:8px 0 0;} .recrow:not(:has(.btn:not(.hidden))){display:none;}
 /* 技の自動の入・切。入っている間は矢印が回る */
 .autob{width:52px;height:52px;padding:0;border:0;border-radius:50%;background:rgba(16,12,18,.82);display:grid;place-items:center;cursor:pointer;touch-action:none;pointer-events:auto;flex:none;align-self:center;box-shadow:0 0 0 2px #2a1d1c;} .autob i{width:48px;height:48px;display:grid;place-items:center;font-style:normal;font-size:13px;} .ui .autob i{font-size:0;background:url(art/ui_auto.png) 0 0/96px 48px no-repeat;image-rendering:pixelated;}
 .autob[aria-pressed=true]{box-shadow:0 0 0 2px var(--ember-deep);} .autob[aria-pressed=true] i{color:var(--ember);} .ui .autob[aria-pressed=true] i{background-position:-48px 0;animation:spin 2.4s steps(16) infinite;} @keyframes spin{to{transform:rotate(360deg)}}
@@ -193,7 +212,7 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
 .baghead h2{font-size:24px;letter-spacing:.08em;}
 .baggrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;}
 /* 左に装備中と詳しい性能、右に持ち物と能力。縦の画面では、装備中 → 持ち物 → 性能 → 能力 の順 */
-@media (max-width:820px){.baggrid{display:flex;flex-direction:column;gap:8px;}.baggrid .sect{display:contents;}#detail{order:1;}#pairHead,#pairs,#duoHead,#duos,#autoHead,#autos{order:1;}#statHead,#statList{order:2;}}
+@media (max-width:820px) and (min-height:501px){.baggrid{display:flex;flex-direction:column;gap:8px;}.baggrid .sect{display:contents;}#pairHead,#pairs,#duoHead,#duos,#autoHead,#autos{order:1;}#statHead,#statList{order:2;}}
 .sect{display:flex;flex-direction:column;gap:8px;min-width:0;}
 .sect h3{margin:0;font-size:12px;letter-spacing:.18em;color:var(--ash-dim);font-weight:700;}
 .eqs{display:flex;flex-direction:column;gap:6px;}
@@ -214,7 +233,7 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
 .dhead{display:flex;align-items:center;gap:12px;min-width:0;}
 @media (max-width:900px){.cell .ic,.detail .ic{width:48px;height:48px;}}
 @media (max-width:380px){.cell .ic{width:40px;height:40px;}}
-.cell .arw{position:absolute;bottom:4px;right:4px;font-size:10px;color:#8be08b;}
+.cell .arw{position:absolute;bottom:4px;right:4px;font-size:10px;color:#8be08b;} .cell .mei{position:absolute;top:2px;left:2px;width:16px;height:16px;background:url(art/ui_mei.png) 0 0/32px 16px;image-rendering:pixelated;} .cell .mei.set{background:url(art/ui_set.png) calc(var(--n) * -16px) 0/64px 16px;} .setline{grid-column:1/-1;font-size:12px;line-height:1.5;color:var(--ash-dim);} .setline b{color:var(--c);margin-right:.6em;} .setline i{font-style:normal;color:var(--ash);}
 .cell span{line-height:1;}
 .cell.empty{cursor:default;opacity:.35;}
 .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 14px;font-size:12px;color:var(--ash-dim);font-variant-numeric:tabular-nums;border:1px solid var(--line);border-radius:6px;padding:8px 10px;background:rgba(16,13,20,.6);}
@@ -226,9 +245,18 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
 .detail .sp{color:var(--r-legend);font-size:13px;}
 .detail .cmp{font-size:12px;} .detail .way{font-size:13px;line-height:1.5;}
 .detail .cols{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 32px;}
-.detail .diff{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;font-size:12px;color:var(--ash-dim);font-variant-numeric:tabular-nums;}
-.detail .diff span:nth-child(2n){font-weight:700;}
+.detail .diff{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:2px 14px;font-size:12px;color:var(--ash-dim);font-variant-numeric:tabular-nums;}
+.detail .diff div{display:flex;justify-content:space-between;gap:8px;white-space:nowrap;} .detail .diff span:nth-child(2n){font-weight:700;}
 .detail .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;}
+/* 装備の説明。見出し・中身・ボタンの3段で、長い時は中身（.dbody）だけが動き、「装備する」はいつも見える。広い画面では装備中の欄の下に置き、スマホでは .sheet にして画面の下に重ねる（横向きは .side で左半分）。置き場所は placeDetail が決める */
+.detail{min-height:0;} .detail .dhead,.detail .acts{flex:none;} .detail .dbody{display:flex;flex-direction:column;gap:6px;min-height:0;overflow-y:auto;overscroll-behavior:contain;} .detail .dx{display:none;} .detail .dbody.long{-webkit-mask-image:linear-gradient(#000 calc(100% - 20px),transparent);mask-image:linear-gradient(#000 calc(100% - 20px),transparent);} .detail ul{padding-left:1.5em;}
+.detail .more summary{cursor:pointer;font-size:13px;color:var(--ash-dim);padding:5px 0;} .detail .more[open]{display:flex;flex-direction:column;gap:6px;}
+.detail.sheet{position:fixed;z-index:21;left:0;right:0;bottom:-6px;margin:0 auto;width:100%;max-width:560px;max-height:64vh;max-height:64dvh;box-sizing:border-box;padding-bottom:calc(12px + var(--sb))!important;animation:sheet .14s ease-out;} @keyframes sheet{from{transform:translateY(16px);}}
+.detail.sheet .dx{display:block;margin-left:auto;flex:none;align-self:flex-start;} .detail.sheet.none,#bag.hidden~.detail{display:none;} .detail.sheet .acts .btn:first-child{flex:1;}
+.detail.sheet.side{right:auto;left:-6px;top:-6px;margin:0;width:calc(50% + 6px);max-width:none;max-height:none;padding-left:calc(12px + var(--sl))!important;padding-top:10px!important;animation:none;} .detail.sheet.side .dbody{flex:1;gap:3px;} .detail.sheet.side .ic{width:40px;height:40px;} .detail.sheet.side ul{line-height:1.4;}
+.baggrid>.sect:first-child{position:sticky;top:0;align-self:start;max-height:calc(100vh - 150px);} .baggrid .eqs,.baggrid h3{flex:none;}
+@media (max-width:820px) and (min-height:501px){.eqs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));} .slot{position:relative;flex-direction:column;gap:2px;padding:6px 2px 4px!important;} .slot .ic{width:40px;height:40px;} .slot .sl{position:absolute;left:4px;top:1px;width:auto;} .slot .fg{position:absolute;right:4px;top:0;} .slot .nm{white-space:normal;font-size:11px;line-height:1.25;text-align:center;max-width:100%;}}
+@media (max-width:820px),(max-height:500px){.baghead{flex-wrap:nowrap;gap:6px;} .baghead .wide{display:none;} .baghead>div{flex-wrap:nowrap!important;gap:6px!important;} .ui .baghead .plate{font-size:18px;padding:3px 12px 5px;align-self:center;} .ui .baghead .btn{white-space:nowrap;}}
 .better{color:#8be08b;} .worse{color:#e08b8b;}
 
 /* 一時停止・結果 */
@@ -241,7 +269,10 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
 .reslist .tot{color:var(--ember);font-size:16px;border-top:1px solid var(--line);padding-top:6px;}
 .newrec{color:var(--ember);font-weight:700;letter-spacing:.1em;}
 .confirm{font-size:13px;color:var(--ash-dim);}
-@media (prefers-reduced-motion:reduce){.toast,.ui .autob[aria-pressed=true] i,.ui .sk.glow::before,.ui .tb.glow::before{animation:none}#banner{transition:none}}
+/* 連鎖の輪は、地図とボタンの下。縦の画面では主の棒の下へよけ、背の低い画面では地図の左に置く（ろうそくも、欠片の横に並べて場所をあける） */
+@media (max-width:760px) and (min-height:501px){#chain{top:calc(152px + var(--st));} #bossWrap:not(.hidden)~#chain{top:calc(238px + var(--st));}}
+@media (max-height:500px){html.ui #toasts{top:calc(132px + var(--st));} #hudTL #candle{position:absolute;left:112px;right:0;bottom:0;margin:0;} #chain{top:calc(6px + var(--st));right:calc(198px + var(--sr));}} @media (max-height:500px) and (min-width:761px){#bossWrap:not(.hidden)~#chain{top:calc(86px + var(--st));}}
+@media (prefers-reduced-motion:reduce){.detail.sheet,.toast,#chain.pop b,#candle .fl,html.ui #candle .fl,html.ui #candle.low .fl,.ui .autob[aria-pressed=true] i,.ui .sk.glow::before,.ui .tb.glow::before{animation:none}#banner{transition:none}}
 
 /* ---------- 絵の部品（html.ui のとき） ----------
    art/ の部品の絵が読めているときだけ効く。1つでも読めなければ html.ui が外れて、上の見た目に戻る。
@@ -302,7 +333,7 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
 .ui #homeBtn,.ui #stairsBtn,.ui #spotBtn{display:flex;align-items:center;gap:6px;padding:4px 18px 4px 10px;}
 .ui #stairsBtn,.ui #spotBtn{--m:6;font-size:18px;min-height:52px;} .ui #spotBtn{--m:8;} .ui #stairsBtn::before,.ui #spotBtn::before{filter:brightness(.4);}
 .ui #homeBtn{--m:7;} .ui #homeBtn b{font-weight:400;} .ui #homeBtn.armed b{color:inherit;} .ui #homeBtn.armed::before{filter:brightness(.4);}
-.ui #toasts{top:calc(132px + var(--st));}
+.ui #toasts{top:calc(156px + var(--st));}
 .ui .toast{background:#1f1518;border:2px solid var(--line);border-left:6px solid var(--c,var(--ash-dim));border-radius:0;font-size:13px;}
 /* 階の名前は木の札、主の名前は赤黒い札で、画面の上のほうに出す（戦っている場所と主の姿に重ねない） */
 .ui #banner{top:calc(18px + var(--st));} .ui #banner .sign{display:inline-flex;flex-direction:column;justify-content:center;box-sizing:border-box;width:480px;height:96px;padding:10px 60px 0;background:url(art/ui_banner.png) 0 0/480px 192px no-repeat;image-rendering:pixelated;}
@@ -427,8 +458,9 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
 .ui .detail .meta,.ui .detail .diff{color:var(--ink2);} .ui .detail .dhead .ic{background:#2b1d1c;outline:2px solid #6b4a35;}
 .ui .detail .nm{font-family:var(--font-display);font-weight:400;font-size:19px;color:var(--ink)!important;border:0;} .ui .detail .nm.r-magic{color:#1a4378!important;} .ui .detail .nm.r-rare{color:#5a3e00!important;} .ui .detail .nm.r-legend{color:#7d2805!important;}
 .ui .detail .sp{color:#7d2805;font-weight:700;} .ui .detail .better{color:#1d4a1d;} .ui .detail .worse{color:#7f1c18;}
-.ui .detail .btn{font-size:14px;}
+.ui .detail .btn{font-size:14px;} .ui .detail .more summary{color:var(--ink2);} .ui .detail.sheet{box-shadow:0 0 0 2px #120c0e,0 -10px 0 2px #120c0e66;} .ui .detail.sheet.side{box-shadow:0 0 0 2px #120c0e,10px 0 0 2px #120c0e66;}
 @media (max-width:820px){.ui #bag{padding-left:4px;padding-right:4px;} .ui #bag .wrap{padding:26px 2px 6px;gap:12px;} .ui .detail{padding:4px 8px;} .ui .cells{gap:4px;}}
+@media (max-height:500px){.ui #bag{padding-top:calc(4px + var(--st));padding-bottom:4px;} .ui #bag .wrap{border-width:10px;padding:10px 8px 4px;gap:6px;} .ui #bag .wrap::before,.ui #bag .wrap::after{display:none;} .ui .baggrid{gap:12px;} .ui .cells{gap:3px;}}
 
 /* 一時停止・結果 */
 .ui .center .wrap{gap:14px;}
@@ -457,6 +489,7 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
     <div id="darkness" class="hidden" role="status"><img class="ic" src="art/icon_status_darkness.png" alt="" onerror="this.remove()">暗闇</div>
     <div id="xpRow"><b id="lvLabel">Lv 1</b><div class="bar" id="xpBar"><i></i></div></div>
     <div id="runShards">灯火の欠片 <b>0</b></div>
+    <div id="candle" class="hidden" role="timer" aria-label="階のろうそく"><i class="wax"></i><i class="fl"></i><b id="waxNum"></b></div>
   </div>
   <div id="bossWrap" class="hidden"><div id="bossName"></div><div class="bar" id="bossBar"><i></i></div></div>
   <div id="hudTR">
@@ -467,6 +500,7 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
       <button class="hbtn" id="btnWick" title="灯の明るさ（C・ホイール）"><i class="mk lamp" style="--m:1"></i><span>灯の明るさ</span></button>
     </div>
   </div>
+  <div id="chain" class="hidden" aria-hidden="true"><i></i><b></b><span>連鎖</span><em></em></div>
   <div id="skillbar">
     <div class="sk" data-sk="atk"><span class="ky">左クリック</span><span class="nm">攻撃</span></div>
     <div class="sk" data-slot="0"><span class="ky">Q</span><span class="nm"></span><span class="rk"></span><div class="cd"></div></div>
@@ -528,15 +562,21 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
       <summary>遊び方</summary>
       <p><b>PC</b>：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> で移動、マウスで狙って左クリック（押しっぱなし可）で攻撃。<kbd>Q</kbd>・<kbd>Space</kbd>・<kbd>E</kbd>（右クリックでも可）でスキル。<kbd>I</kbd> バッグ、<kbd>F</kbd> 階段を下りる、<kbd>Esc</kbd> 一時停止。</p>
       <p><b>スマホ</b>：画面の左側をなぞって移動、右下のボタンで攻撃とスキル。攻撃は近くの敵へ自動で向きます。</p>
-      <p><b>武器</b>：4種類で戦い方が変わります。短剣は背中を突くと2倍、片手剣は一息おいてから攻撃が当たる瞬間に振るとはじき返し、戦斧は押し続けてためて離すと叩きつけ、大剣は遅いかわりに広く薙ぎ払います。</p>
+      <p><b>武器</b>：4種類で戦い方が変わります。短剣は攻撃ボタンを押し直すと近くの敵の背後へ回り込み、背中を突くと2倍、片手剣は攻撃が当たる瞬間に攻撃ボタンを押し直すとはじき返し（斬りながらでもできますが、連打でははじけません）、戦斧は押し続けてためて離すと叩きつけ、大剣は遅いかわりに広く薙ぎ払います。</p>
+      <p><b>武器の能力</b>：◆の印が付いた武器は、攻撃力は低めですが、その武器だけの能力を持ちます。血の祭壇では、HPを半分捧げるとカードをもらうかわりに、能力を同じ種類の強い武器へ移せます（元の武器は消えます）。レジェンドの特殊効果も、同じ枠の装備へ移せます。</p>
+      <p><b>セット装備</b>：武器・防具・装飾のうち、同じ組を2つ身に着けると攻撃とHPが10%、3つなら25%増え、組ごとの特別な効き目も出ます。組は「灯狩り」「群れ喰い」「忍び灯」「血の巡礼」の4つで、主は必ず1つ落とします。セットの印は、祭壇でもほかの装備へ移せません。</p>
       <p><b>合わせ技</b>：武器の決め手が決まると、選んだスキルの力が一緒に出ます。短剣は背中を突いたとき、片手剣ははじき返したとき、戦斧はためきって叩きつけたとき、大剣は2体以上か主を薙いだとき。組み合わせは36通りで、合わせるスキルはバッグで選べます。</p>
       <p><b>重ね技</b>：スキルを2つLv2まで育てると、カードに出ます。片方を使うと相方のボタンが光り、光っている間に使うと、2つの力が重なった技が出ます。組み合わせは36通りで、1回の挑戦で覚えられるのは1つだけです。</p>
       <p><b>技の自動</b>：入れておくと、敵が近い時に、待ち時間の終わった技が自動で出ます（スマホは右下の矢印のボタン、PCは <kbd>T</kbd>）。手で押しても出せます。自動で出す技は、バッグで選べます。疾風は体が動くので、はじめは手で出すようになっています。</p>
+      <p><b>ろうそく</b>：階ごとに1本のろうそくが燃えます（主の階を除く）。敵を倒すと少し延び、半分を切ると敵が寄ってきて、燃え尽きると「灯狩り」が現れます。とても硬く、ひと振りでHPの半分ほどを奪いますが、足は少し遅いので階段まで逃げ切れます。倒せば、レジェンドの装備を必ず落とします。</p>
+      <p><b>連鎖</b>：続けて敵を倒すと連鎖が伸び、6つごとに攻撃と足が速くなって、敵から出る欠片も増えます（5段まで）。4秒のあいだ倒せないと切れますが、敵を殴っている間は切れません。手で出した技で倒すと、2つずつ伸びます。</p>
+      <p><b>精鋭の個性</b>：地下3階から、金の炎に囲まれた精鋭は個性を1つ持ちます（地下21階からは2つ）。「群れの頭」は周りの敵を速く硬くし、倒すと周りがひるみます。「分かれ身」は倒すと小さい3体に分かれます。「蝋喰い」は近くにいる間、ろうそくを倍の速さで減らし、倒すと喰った分が戻ります。「道連れ」は倒した少し後に爆発し、周りの敵も巻き込みます。「灯盗み」は攻撃が当たると欠片を奪って逃げ、逃げ切られる前に倒せば倍になって戻ります。</p>
       <p><b>灯の明るさ</b>：いつでも3段階に変えられます（PCは <kbd>C</kbd> かホイール、スマホは右上のランタン）。敵がこちらに気づいた瞬間の明るさで決まり、灯を絞って気づかせた敵は強いかわりに良い物を落とし、明るくして気づかせた敵は弱いかわりにあまり落としません。</p>
       <p><b>音</b>：灯台の画面か一時停止の「音」ボタンで、大・小・切を選べます（PCは <kbd>M</kbd> でも）。</p>
       <p>レベルが上がるとカードを1枚選べます。スキルは9種類ありますが、1回の挑戦で持てるのは3つまで。スキルがLv3になると、2つの変化のどちらかを選べます。敵が落とす装備は踏むと拾えます。白→青→黄→橙の順に珍しく、橙のレジェンドには特殊効果があります。階段では、次の階への道を3本から選びます。宝の多い道は危なく、落ち着いた道は稼げません。泉・鍛冶台・祭壇のある道もあります。5階ごとに主（ボス）がいて、倒すと階段が現れます。階段から灯台へ帰ると、持ち帰る欠片が25%増えます。</p>
       <p><b>中断</b>：途中で閉じても、灯台の「続きから」でその場から遊べます。同じアカウントなら、スマホの続きをPCでも遊べます。</p>
     </details>
+    <div class="recrow"><button class="btn hidden" type="button" id="btnRec"></button><p id="recId"></p></div>
     </div>
   </div>
 </section>
@@ -566,7 +606,7 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
     <div class="baghead">
       <h2 class="plate">バッグ</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn" id="btnScrapAll">弱い装備をまとめて分解</button>
+        <button class="btn" id="btnScrapAll"><span class="wide">弱い装備を</span>まとめて分解</button>
         <button class="btn" id="btnBagClose">閉じる（I）</button>
       </div>
     </div>
@@ -606,6 +646,18 @@ h1,h2{font-family:var(--font-display);font-weight:400;text-wrap:balance;margin:0
   </div>
 </section>
 
+<section id="askRec" class="screen center hidden" role="dialog" aria-modal="true" aria-labelledby="askRecT">
+  <div class="wrap">
+    <h2 id="askRecT" class="plate">遊んだ記録のお願い</h2>
+    <div class="asktext">
+      <p>遊んでくれて、ありがとうございます。ゲームを良くするために、遊んだ記録を作者に送ってもいいですか？</p>
+      <p><b>送るもの</b>：遊んだ日時、到達した階、倒れた原因、選んだ武器や技、強化の段、かかった時間、端末の種類（スマホかPCか、画面の大きさ）、エラーの内容</p>
+      <p><b>送らないもの</b>：名前、連絡先、場所、ほかのアプリやサイトのこと</p>
+      <p>同じ人の記録だと分かるように、端末ごとに、でたらめな番号を付けます。どちらを選んでも同じように遊べます。後から、灯台の画面のいちばん下で変えられます。</p>
+    </div>
+    <div class="askbtns"><button class="btn primary" id="btnRecYes">送る</button><button class="btn primary" id="btnRecNo">送らない</button></div>
+  </div>
+</section>
 <section id="result" class="screen center hidden">
   <div class="wrap">
     <h2 id="resTitle" class="plate">灯が消えた</h2>
@@ -643,6 +695,45 @@ function weighted(list) { // [{w, ...}]
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
+// ================= 遊ばれ方の記録 =================
+// 人に配る版だけで使う（どこで躓いたかを見て、ゲームを直すため）。送り先 LOG_URL は game/build_share.js が入れる。空なら、何も記録せず、何も送らず、画面にも出ない
+// 送るのは、遊ぶ人が「送る」を選んだ時だけ。名前・連絡先・場所は取らない。pid は、同じ端末の挑戦をつなぐための、でたらめな番号
+// 受け口は game/log/receiver.gs、集計は game/log/report.js。送れなくても、ゲームには何も起きない
+const LOG_URL = '', LOG_VER = '';
+const LOG_KEY = 'lantern-labyrinth-log', LOG_MAX = 20000; // 1回に送る文字の上限
+const rec = { ok: null, pid: '', runs: 0, wait: [], errs: 0, at: null, leftAt: -1e9 }; // ok: 送ってよいか（null=まだ聞いていない）／ wait: 送れなかった分
+let actor = null, actKind = ''; // 今ダメージを与えようとしている敵と、その攻撃の種類
+const recOn = () => !!LOG_URL && rec.ok === true;
+const randomId = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(v => (v % 36).toString(36)).join(''); }; // ゲームの乱数は使わない（使うと、記録するだけで遊びの中身が変わる）
+if (LOG_URL) try { const v = JSON.parse(localStorage.getItem(LOG_KEY)); if (v) Object.assign(rec, { ok: typeof v.ok === 'boolean' ? v.ok : null, pid: String(v.pid || ''), runs: Number(v.runs) || 0, wait: Array.isArray(v.wait) ? v.wait.slice(-20) : [] }); } catch (e) { /* 読めなければ、もう一度聞く */ }
+function recKeep() { try { localStorage.setItem(LOG_KEY, JSON.stringify({ ok: rec.ok, pid: rec.pid, runs: rec.runs, wait: rec.wait })); } catch (e) { /* 残せなくても、今の画面では効く */ } }
+const osName = () => { const u = navigator.userAgent; return /iPhone|iPod/.test(u) ? 'iPhone' : /iPad/.test(u) || /Macintosh/.test(u) && navigator.maxTouchPoints > 1 ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Macintosh/.test(u) ? 'Mac' : 'ほか'; };
+function recPost(body, leaving) {
+  if (body.length > LOG_MAX) return;
+  if (leaving && navigator.sendBeacon) try { if (navigator.sendBeacon(LOG_URL, new Blob([body], { type: 'text/plain' }))) return; } catch (e) { /* 下の方法で送る */ }
+  fetch(LOG_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body }).catch(() => { rec.wait.push(body); rec.wait = rec.wait.slice(-20); recKeep(); });
+}
+function recSend(k, more, leaving = false) { if (recOn()) recPost(JSON.stringify({ v: LOG_VER, pid: rec.pid, k, at: Date.now(), dev: [input.mode, osName(), innerWidth, innerHeight, Math.round(devicePixelRatio * 10) / 10], ...more }), leaving); }
+function recFlush() { const L = rec.wait; rec.wait = []; recKeep(); for (const b of L) recPost(b); } // 前に送れなかった分
+// 挑戦1回ぶんの記録は run.log に貯める（中断しても続きから貯まる）。送るたびに全部を送り、集計では seq がいちばん大きい物を使う
+function recStart() { if (!recOn()) return; rec.runs++; recKeep(); run.log = { n: rec.runs, seq: 0, fl: [], cd: [], use: {}, hit: {}, last: null, wk: [0, 0, 0], au: 0, scr: {}, deny: 0, pf: [0, 0, 0] }; rec.at = null; rec.leftAt = -1e9; }
+// 階ごと: 階・道・秒・減ったHP（最大HPの何倍か）・いちばん減った時のHP・倒した敵・始めの敵・薬・Lv・下りた時のろうそくの残り（主の階と、まだ下りていない階は -1）
+function recFloor(road) { if (!run.log) return; recCloseFloor(); run.log.fl.push([run.floor, road, run.time, 0, 1, run.kills, enemies.length, 0, player.lv, -1]); run.log.open = true; recRun('floor'); }
+function recCloseFloor() { const L = run.log, f = L.fl[L.fl.length - 1]; if (f && L.open) { f[2] = Math.round(run.time - f[2]); f[3] = Math.round(f[3] * 100) / 100; f[4] = Math.round(f[4] * 100) / 100; f[5] = run.kills - f[5]; if (L.wax != null) f[9] = Math.round(L.wax); L.open = false; } }
+function recHurt(r) { const L = run.log, f = L.fl[L.fl.length - 1], by = actor ? (actor.boss ? '主' : actor.elite ? '精' : '') + actor.type : '？', key = by + ':' + actKind + (actor && actor.boss && actor.pattern ? '/' + actor.pattern : ''); if (f) f[3] += r; L.hit[key] = Math.round(((L.hit[key] || 0) + r) * 100) / 100; L.last = key; }
+function recTick(dt) { const L = run.log, f = L.fl[L.fl.length - 1]; L.wk[player.wick] += dt; L.wax = map.boss ? null : run.candle.left; if (auto.on) L.au += dt; if (f) f[4] = Math.min(f[4], player.hp / player.maxHp); }
+// 毎コマ: 動きの重さ（コマ数・25ミリ秒を超えた数・50ミリ秒を超えた数）と、画面ごとの [秒, 開いた回数]
+function recFrame(ms) { const L = run.log; if (ms > 1000) return; if (state === 'play') { L.pf[0]++; if (ms > 25) L.pf[1]++; if (ms > 50) L.pf[2]++; } else { const s = L.scr[state] ??= [0, 0]; s[0] = Math.round((s[0] + ms / 1000) * 100) / 100; if (rec.at !== state) s[1]++; } rec.at = state; }
+function recRun(k, end, leaving) {
+  const L = run.log, p = player; if (!L || !recOn()) return; L.seq++; const open = L.open && L.fl[L.fl.length - 1], fl = L.fl.slice(-60).map(f => f === open ? [f[0], f[1], Math.round(run.time - f[2]), Math.round(f[3] * 100) / 100, Math.round(f[4] * 100) / 100, run.kills - f[5], f[6], f[7], f[8], -1] : f);
+  recSend(k, { rid: run.id, n: L.n, seq: L.seq, f: run.floor, lv: p.lv, t: Math.round(run.time), end: end || '', st: state, by: L.last || '', hp: Math.round(Math.max(0, p.hp) / p.maxHp * 100) / 100, kills: run.kills, boss: run.bossesKilled, ch: run.bestChain, hu: run.hunts, sh: Math.round(run.shards), best: meta.best, wp: kindOf(p.eq.weapon), up: run.up, sk: Object.fromEntries(heldSkills().map(q => [q, p.skills[q]])), evo: Object.fromEntries(Object.entries(p.evo).filter(v => v[1])), pair: p.pair || '', duo: p.duo || '', fl, cd: L.cd.slice(-80), use: L.use, hit: L.hit, wk: L.wk.map(Math.round), au: Math.round(L.au), scr: L.scr, deny: L.deny, pf: L.pf }, leaving);
+}
+function recLeave() { if (run && run.log && !run.over && Math.abs(run.time - rec.leftAt) > 2) { rec.leftAt = run.time; recRun('leave', '', true); } } // 隠れた・閉じた時。戻って続けたら、また後の記録が届く。終わった後（over）は送らない（「倒れた」が「途中」で上書きされる）
+function recError(msg) { if (recOn() && rec.errs++ < 3) recSend('error', { msg: String(msg).slice(0, 400), f: run ? run.floor : 0, st: state }); }
+function recChoose(ok) { rec.ok = ok; if (ok && !rec.pid) rec.pid = randomId(10); if (!ok) { rec.wait = []; if (run) delete run.log; } recKeep(); show('askRec', false); renderRec(); if (ok) recSend('yes', { best: meta.best, runs: meta.runs }); }
+function renderRec() { const b = $('btnRec'); if (!LOG_URL) return; b.classList.remove('hidden'); b.textContent = `遊んだ記録を作者に送る：${rec.ok ? 'はい' : 'いいえ'}`; $('recId').textContent = rec.pid ? `あなたの番号：${rec.pid}（送った記録を消してほしい時は、作者に伝えてください）` : ''; }
+function recBoot() { if (!LOG_URL) return; renderRec(); if (rec.ok === null) show('askRec', true); else if (rec.ok) { recSend('open', { best: meta.best, runs: meta.runs }); recFlush(); } }
+if (LOG_URL) window.addEventListener('error', ev => recError(`${ev.message} ${ev.error && ev.error.stack || ''}`));
 // ================= 永続データ（灯台の強化） =================
 const SAVE_KEY = 'lantern-labyrinth-save-v1';
 // max=段の数 ／ per=1段で進む量 ／ 値段は base × grow^段（始めの段は安く、終わりの段ほど重い。全部で約80,000個）
@@ -736,7 +827,7 @@ const RUN_KEY = 'lantern-labyrinth-run-v1', DEV_KEY = 'lantern-labyrinth-device'
 let DEV = Math.random().toString(36).slice(2, 10);
 try { const v = localStorage.getItem(DEV_KEY); if (v) DEV = v; else localStorage.setItem(DEV_KEY, DEV); } catch (e) { /* 覚えられなければ、開くたびに別の端末として扱う */ }
 let again = null; // 灯台で「続きから」を選べる挑戦
-const KEEP = ['x', 'y', 'lv', 'xp', 'xpNext', 'hp', 'maxHp', 'face', 'shieldHp', 'shieldMax', 'shieldT', 'shieldLite', 'vowT', 'vowPower', 'paralysis', 'darkness', 'tipKind', 'wick', 'wickUsed', 'pair', 'duo', 'leechAt'], KEEP_OBJ = ['skills', 'slots', 'cds', 'cdMax', 'evo', 'mods', 'eq', 'bag', 'forge'];
+const KEEP = ['x', 'y', 'lv', 'xp', 'xpNext', 'hp', 'maxHp', 'face', 'shieldHp', 'shieldMax', 'shieldT', 'shieldLite', 'vowT', 'vowPower', 'paralysis', 'darkness', 'tipKind', 'wick', 'wickUsed', 'pair', 'duo', 'leechAt', 'chainN', 'chainT'], KEEP_OBJ = ['skills', 'slots', 'cds', 'cdMax', 'evo', 'mods', 'eq', 'bag', 'forge'];
 const packBits = a => { const u = new Uint8Array(Math.ceil(a.length / 8)); for (let i = 0; i < a.length; i++) if (a[i]) u[i >> 3] |= 1 << (i & 7); return btoa(String.fromCharCode(...u)); };
 const unpackBits = (s, n) => { const t = atob(s), a = new Uint8Array(n); if (t.length < n / 8) throw new Error('map'); for (let i = 0; i < n; i++) a[i] = t.charCodeAt(i >> 3) >> (i & 7) & 1; return a; };
 const flat = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v === null || typeof v === 'string' || typeof v === 'boolean' || typeof v === 'number' && isFinite(v))); // 数・文字・真偽だけ（ほかの敵や予告への参照は残さない）
@@ -757,9 +848,9 @@ function unpackRun(s) {
   for (const k of KEEP_OBJ) if (s.player[k]) p[k] = Array.isArray(p[k]) ? s.player[k] : { ...p[k], ...s.player[k] };
   for (const it of [...Object.values(p.eq), ...p.bag]) if (it) { itemSeq = Math.max(itemSeq, it.id + 1); if (it.special && !SPECIALS[it.special]) it.special = null; }
   p.cdMax ??= {}; p.autoAt = 0; p.restT = 0; p.leechLeft = 0; p.leechAt = run.time; if (p.pair && !SKILLS[p.pair]) p.pair = null; if (!Object.hasOwn(DUOS, p.duo)) p.duo = null;
-  map = m; flowFrom = -1; bossAwake = !!s.awake; if (!m.boss) m.dist = bfs(m, Math.floor(m.start.x / TILE), Math.floor(m.start.y / TILE));
+  map = m; eating = null; flowFrom = -1; bossAwake = !!s.awake; if (!m.boss) m.dist = bfs(m, Math.floor(m.start.x / TILE), Math.floor(m.start.y / TILE));
   enemies = s.enemies.map(e => {
-    if (!e.boss && !ETYPES[e.type]) return null;
+    if (!e.boss && !typeOf(e.type)) return null;
     const n = Object.assign(e.boss ? makeBoss(m.f, e.x, e.y) : makeEnemy(e.type, e.x, e.y, m.f, false), e); n.state = e.boss ? bossAwake ? 'walk' : 'sleep' : e.state === 'statue' ? 'statue' : 'idle';
     Object.assign(n, { st: 0, cd: Math.max(0.8, e.cd || 0), kx: 0, ky: 0, flash: 0, touchCd: 0.5, lastSwing: -1, lastDash: -1, telegraph: null, fuse: null, aimLine: null }); return n;
   });
@@ -789,7 +880,7 @@ const SCREENS = ['base', 'result', 'levelup', 'bag', 'road', 'pause'];
 function resumeRun(s) {
   try { unpackRun(clone(s)); } catch (e) { run = null; map = null; player = null; again = null; try { localStorage.removeItem(RUN_KEY); } catch (e2) { /* 消せなくても、次に開いた時にまた片づける */ } lostRun = true; if (state !== 'base') { state = 'base'; } for (const id of SCREENS) show(id, id === 'base'); show('hud', false); renderBase(); applyInputMode(); return false; }
   again = null; carried = null; lostRun = false; for (const id of SCREENS) show(id, id === 'pause'); show('giveUpConfirm', false); show('hud', true); state = 'pause'; input.queue.length = 0; input.atkMouse = input.atkTouch = input.atkKey = false; applyInputMode(); camX = player.x; camY = player.y;
-  $('bossWrap').classList.toggle('hidden', !(bossAwake && bossRef)); if (bossRef) $('bossName').textContent = bossRef.name; $('toasts').textContent = ''; updateHud(true); revealAround(); saveRun(true); return true;
+  const foe = bossRef ?? hunter(); $('bossWrap').classList.toggle('hidden', !(bossAwake && bossRef || hunter())); if (foe) $('bossName').textContent = foe.name; $('toasts').textContent = ''; updateHud(true); revealAround(); saveRun(true); return true;
 }
 let lostRun = false;
 // 途中までの欠片を持ち帰ったことを、まだ知らせていない分だけ知らせる
@@ -874,10 +965,10 @@ const WEAPON_BASES = [
 // 武器の種類（it.kind）ごとの戦い方。mul=1発の強さ ／ rate=振る速さ ／ range=届く長さ ／ arc=振る幅（ラジアン）
 // どの武器を選んでも同じくらいの所まで進めるように、自動プレイでそろえてある
 const STYLES = {
-  短剣:   { name: '連続突き', text: '素早く突く。背中を向けた敵と、まだ気づいていない敵には2倍のダメージ', tip: '背中を突くと2倍。疾風の直後も2倍',
-            mul: 0.7, rate: 1.45, range: 70, arc: 0.6, slow: 0.9, back: 2, color: '#cfe9ff', pitch: 1.3 },
-  片手剣: { name: 'はじき返し', text: '一息おいて振った最初の一太刀で攻撃を受けると、はじいて反撃する。弾もはじき返せる', tip: '一息おいて、攻撃に合わせて振る',
-            mul: 1, rate: 1, range: 70, arc: 1.15, slow: 0.85, parry: 0.14, rest: 0.25, counter: 1.4, color: '#ffe2b8', pitch: 1 },
+  短剣:   { name: '連続突き', text: '攻撃ボタンを押し直すと、近くの敵の背後へ回り込む。背中と、気づいていない敵には2倍', tip: '押し直すと背後へ。背中は2倍',
+            mul: 0.7, rate: 1.45, range: 70, arc: 0.6, slow: 0.9, back: 2, slip: 130, rest: 0.6, miss: 2.5, open: 1.1, color: '#cfe9ff', pitch: 1.3 },
+  片手剣: { name: 'はじき返し', text: '攻撃が当たる瞬間に攻撃ボタンを押し直すと、はじいて反撃する。弾もはじき返せる。連打でははじけない', tip: '攻撃に合わせて押し直すと、はじく',
+            mul: 1, rate: 1, range: 70, arc: 1.15, slow: 0.85, parry: 0.14, rest: 0.6, miss: 1.1, counter: 1.4, color: '#ffe2b8', pitch: 1 },
   戦斧:   { name: '叩きつけ', text: '押し続けて力をため、離すと周りをまとめて吹き飛ばす', tip: '押したままためて、光ったら離す',
             mul: 2.4, rate: 0.9, range: 88, arc: 0, slow: 0.75, charge: 0.7, color: '#ffc27a', pitch: 0.9 },
   大剣:   { name: '薙ぎ払い', text: '振りは遅いが、前の広い範囲をまとめて斬る', tip: '遅いが広い。敵を集めてから薙ぐ',
@@ -915,7 +1006,41 @@ const SPECIALS = {
   phoenix: { pre: '不死鳥の', text: '1回の挑戦で1度だけ、倒れてもHP50%で復活' },
   swift:   { pre: '影走りの', need: 'dash', text: '疾風の待ち時間 −50%' },
   volley:  { pre: '三叉の', need: 'bolt', text: '灯火弾が3方向に飛ぶ' },
+  // ここから下は、武器の種類ごとの能力（kind の武器にだけ付き、祭壇でも同じ種類の武器にだけ移せる）。数字は NAMED にある
+  relay:   { pre: '灯継ぎの',   kind: '短剣',   icon: 'mei_relay',   text: '背中を突いて倒すと、ろうそくが2秒延びる' },
+  pin:     { pre: '縫い針の',   kind: '短剣',   icon: 'mei_pin',     text: '背中を突くと、敵をその場に縫い止める' },
+  mirror:  { pre: '鏡の',       kind: '片手剣', icon: 'mei_mirror',  text: 'はじき返すと、受けるはずだったダメージの3倍を足して返す' },
+  echo:    { pre: '鳴り子の',   kind: '片手剣', icon: 'mei_echo',    text: 'はじき返すと、3秒のあいだ攻撃が1.5倍速くなる' },
+  burnout: { pre: '燃え尽きの', kind: '戦斧',   icon: 'mei_burnout', text: 'ろうそくが短いほど、叩きつけが強い（最大2倍。主の間では1.5倍）' },
+  quake:   { pre: '地割りの',   kind: '戦斧',   icon: 'mei_quake',   text: 'ためきって叩きつけた跡が、3秒のあいだ燃える' },
+  stride:  { pre: '連なりの',   kind: '大剣',   icon: 'mei_stride',  text: '連鎖1つごとに、与えるダメージが1%増える（50%まで）' },
+  reap:    { pre: '刈り取りの', kind: '大剣',   icon: 'mei_reap',    text: '3体以上に当てると、もう1回薙ぎ払う' },
 };
+// 能力つきの武器。rate=落ちた武器に能力が付く割合 ／ atk=攻撃力が、同じ武器の何倍か。「弱いけれど使いたい」になるように、弱めにしておく（能力は、祭壇で強い武器へ移せる）
+// wax=灯継ぎで延びる秒 ／ hold・again=縫い針で止める秒と、同じ敵に効くまでの秒 ／ mirror=鏡で返す倍率 ／ echo・echoT=鳴り子の速さと秒 ／ burn・burnBoss=燃え尽きで増える割合（ろうそくが尽きた時・主の間）／ quake・quakeT=地割りの火の強さ（0.4秒ごと）と秒 ／ stride・strideMax=連なりの1つ分と上限 ／ reap=刈り取りの2回目の強さ
+const NAMED = { rate: 0.16, atk: 0.8, wax: 2, hold: 1, again: 4, mirror: 3, echo: 1.5, echoT: 3, burn: 1, burnBoss: 0.5, quake: 0.2, quakeT: 3, stride: 0.01, strideMax: 0.5, reap: 1 };
+// セット装備。武器・防具・装飾のうち、同じ組を2つ・3つ身に着けると効く（two・three は効き目の説明。中身は setOn を使っている所）
+// 印は、武器の能力と同じで1つの装備に1つだけ付く（SPECIALS の set_〇）。能力と違って、祭壇でも移せない（2027-01-02 にユーザーが決めた。移せると、一度そろえた組をずっと使うことになるため。性能が古くなるので、新しく拾い直すか、ほかの装備に替えるかを選ぶことになる）
+const SETS = {
+  hunt:  { name: '灯狩り',   color: '#9fc4ff', two: 'ろうそくの減りが3割遅い', three: '灯狩りに2倍のダメージ。1体倒すたびに攻撃力が15%上がり、レジェンドも2つ落ちる' },
+  swarm: { name: '群れ喰い', color: '#e8d3a8', two: '連鎖が切れるまで2秒長い', three: '連鎖の上限が10段になり、攻撃と足の伸びが2倍' },
+  hush:  { name: '忍び灯',   color: '#c9a4ff', two: '灯を絞っている間、ほとんど気づかれない', three: '気づいていない敵に4倍のダメージ。そのまま倒すとHPが3%回復' },
+  blood: { name: '血の巡礼', color: '#ff8a8a', two: 'HPが半分以下の間、ダメージが1.5倍', three: '祭壇の代償が半分になり、祭壇のある道がよく出る' },
+};
+const SET_KEYS = Object.keys(SETS);
+for (const k of SET_KEYS) SPECIALS['set_' + k] = { pre: SETS[k].name + 'の', set: k, text: `セット「${SETS[k].name}」` };
+// 元の性能は、ふつうの装備と同じ（2割下げると、自動プレイでたどり着く階が約10階も浅くなり、どの組も着ける意味が無くなった）
+// rate=落ちた装備に印が付く割合 ／ near=集めている組の、まだ無い枠の物が出る割合 ／ wax・ghost・trophy=灯狩り（減る速さ・与えるダメージ・1体倒すごとの攻撃力）／ chain・tier・boost=群れ喰い（切れるまでに足す秒・段の上限・伸びの倍率）
+// seen・stab・sip=忍び灯（気づかれる近さ・気づいていない敵への倍率・そのまま倒した時の回復）／ rage・altar=血の巡礼（HP半分以下の倍率・祭壇の代償）
+// power=どの組でも、2つ・3つそろえた時に攻撃力と最大HPが増える割合。移せないので、少し古い装備でも着け続ける値打ちが出るように、強めにしてある
+const SET = { rate: 0.2, near: 0.8, power: [0, 0, 0.1, 0.25], wax: 0.7, ghost: 2, trophy: 0.15, chain: 2, tier: 10, boost: 2, seen: 0.35, stab: 4, sip: 0.03, rage: 1.5, altar: 0.5 };
+const setText = (k, n) => `攻撃とHP+${pct(SET.power[n])}。${n > 2 ? SETS[k].three : SETS[k].two}`;
+const setOn = (k, n) => !!player && (player.stats.sets?.[k] || 0) >= n;
+function putSet(it) {
+  const have = player ? allGear().map(v => v.special && SPECIALS[v.special].set && v.special + v.slot).filter(Boolean) : [], open = SET_KEYS.filter(k => have.some(h => h.startsWith('set_' + k)) && !have.includes('set_' + k + it.slot));
+  const k = open.length && Math.random() < SET.near ? pick(open) : pick(SET_KEYS); it.special = 'set_' + k; it.name = SPECIALS[it.special].pre + it.kind;
+  return it;
+}
 let itemSeq = 1;
 function rollRarity(bonus) {
   const luck = ((run ? run.up : meta.up).luck || 0) * 0.1 + bonus;
@@ -946,11 +1071,13 @@ function makeItem(ilvl, bonus = 0, forceSlot = null, forceRarity = null) {
   const n = rndi(rar.aff[0], rar.aff[1]);
   const keys = shuffle(Object.keys(AFFIX)).slice(0, n);
   for (const k of keys) it.aff[k] = AFFIX[k].roll(ilvl) * rar.mul;
-  if (rar.key === 'legend') it.special = pick(Object.keys(SPECIALS).filter(k => !SPECIALS[k].need || !player || player.skills[SPECIALS[k].need] || heldSkills().length < SKILL_SLOTS)); // 使えないスキルの効果は出さない
+  if (rar.key === 'legend') it.special = pick(Object.keys(SPECIALS).filter(k => !SPECIALS[k].kind && !SPECIALS[k].set).filter(k => !SPECIALS[k].need || !player || player.skills[SPECIALS[k].need] || heldSkills().length < SKILL_SLOTS)); // 使えないスキルの効果は出さない
+  else if (slot === 'weapon' && !forceRarity && Math.random() < NAMED.rate) { it.special = pick(Object.keys(SPECIALS).filter(k => SPECIALS[k].kind === baseName)); it.base.atk *= NAMED.atk; }
   let pre = '';
   if (it.special) pre = SPECIALS[it.special].pre;
   else if (keys.length) pre = AFFIX[keys[0]].pre;
   it.name = pre + baseName; it.kind = baseName;
+  if (!it.special && !forceRarity && Math.random() < SET.rate) putSet(it);
   return it;
 }
 function itemLines(it) {
@@ -972,7 +1099,7 @@ function itemScore(it) {
   const add = (k, v) => { if (AFFIX[k]) s += AFFIX[k].score * v; };
   for (const k in it.base) { if (k === 'range') s += it.base[k] * 200; else add(k, it.base[k]); }
   for (const k in it.aff) add(k, it.aff[k]);
-  if (it.special) s += 25 + it.ilvl * 3;
+  if (it.special && !SPECIALS[it.special].kind && !SPECIALS[it.special].set) s += 25 + it.ilvl * 3; // 武器の種類ごとの能力とセットの印は、合う遊び方かどうかで値打ちが変わるので、強さには数えない
   return s;
 }
 const rarityOf = it => RARITY.find(r => r.key === it.rarity);
@@ -1103,7 +1230,7 @@ const ROADS = {
   horde: { name: '魔物の巣',     gain: '経験値と欠片を多く稼げる', risk: '敵が1.6倍いる。宝箱もない', foes: 1.6, none: true },
   dark:  { name: '灯の届かない道', gain: '敵から出る欠片が2倍。敵に気づかれにくい', risk: '灯が半分ほどしか届かない', shard: 2, dim: 0.6 },
   forge: { name: '鍛冶場の跡',   gain: '装備かスキルを1つ、大きく鍛えられる。効き目はずっと残る', risk: '精鋭が3体で守っている。宝箱もない', none: true, spot: 'forge', rare: true },
-  altar: { name: '血の祭壇',     gain: '祭壇で、カードを1枚もらえる', risk: '代わりに、HPを半分捧げる。宝箱もない', none: true, spot: 'altar' },
+  altar: { name: '血の祭壇',     gain: '祭壇で、カードを1枚もらうか、装備の能力をほかの装備へ移せる', risk: '代わりに、HPを半分捧げる。宝箱もない', none: true, spot: 'altar' },
 };
 const SPRING_HEAL = 0.5, ALTAR_COST = 0.5, FORGE_GUARDS = 3;
 const FORGE_STEP = 0.25, FORGE_SKILL = 2, FORGE_SKILL_MAX = 8; // 鍛冶台で1回に上がる量。装備は、その枠の良い性能が FORGE_STEP 倍ぶん。スキルは FORGE_SKILL 段で、カードの上限（SKILL_MAX）を超えて FORGE_SKILL_MAX まで
@@ -1204,6 +1331,7 @@ function wakeSound() {
 }
 // 音を鳴らす。at を渡すと、遠いほど小さく、左右の位置に合わせて聞こえる。voice は録音の番号（省くと、直前と違うものを選ぶ）
 function sfx(name, at = null, pitch = 1, voice = null) {
+  if (name === 'deny' && run && run.log) run.log.deny++;
   const c = sound.ctx, s = SOUNDS[name], set = sound.buf[name];
   if (!c || !set || !sound.level || c.state !== 'running' && performance.now() - sound.wokeAt > 300) return;
   const t = c.currentTime;
@@ -1230,7 +1358,7 @@ const bgm = { on: null, now: null, buf: {}, wait: {}, duck: -1, broken: false };
 function bgmScene() {
   if (state === 'base') return 'base';
   if (state === 'result' || state === 'dead' || !map) return null;
-  return bossAwake && bossRef && bossRef.hp > 0 ? 'boss' : 'z' + zoneForFloor(map.f);
+  return bossAwake && bossRef && bossRef.hp > 0 || hunter() ? 'boss' : 'z' + zoneForFloor(map.f);
 }
 function loadBgm(name) {
   return bgm.wait[name] ??= new Promise((ok, ng) => {
@@ -1242,12 +1370,14 @@ function loadBgm(name) {
     return new Promise((ok, ng) => { const p = dec.decodeAudioData(u.buffer, ok, ng); if (p) p.catch(ng); }).then(b => { bgm.buf[name] = { b, len: d.len }; });
   });
 }
+// 主の曲がじきに要るか: 主の階と、灯狩りがもうすぐ来る時・来ている時
+const bossNear = () => !!map && (map.boss || !!run && (run.candle.left <= CANDLE.low || !!hunter()));
 function playBgm(name) {
   const c = sound.ctx, { b, len } = bgm.buf[name], src = c.createBufferSource(), g = c.createGain(), t = c.currentTime;
   src.buffer = b; src.loop = true; src.loopStart = BGM_PAD; src.loopEnd = BGM_PAD + len;
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(BGM_VOL[name], t + BGM_FADE);
   src.connect(g); g.connect(sound.music); src.start(t, BGM_PAD); bgm.now = { name, src, g };
-  for (const k in bgm.buf) if (k !== name && !(k === 'boss' && map?.boss)) { delete bgm.buf[k]; delete bgm.wait[k]; } // ほどいた曲は大きい（1曲で約30MB）ので、使わない分は捨てる
+  for (const k in bgm.buf) if (k !== name && !(k === 'boss' && bossNear())) { delete bgm.buf[k]; delete bgm.wait[k]; } // ほどいた曲は大きい（1曲で約30MB）ので、使わない分は捨てる
 }
 function stopBgm() {
   const n = bgm.now, t = sound.ctx.currentTime; if (!n) return; bgm.now = null;
@@ -1260,7 +1390,7 @@ function tickBgm() {
     const want = bgmScene(), duck = SOUND_LEVELS[sound.level][1] * (state === 'pause' || state === 'bag' || state === 'levelup' || state === 'road' ? 0.5 : 1);
     if (duck !== bgm.duck) { bgm.duck = duck; sound.music.gain.setTargetAtTime(duck, c.currentTime, 0.12); }
     if (want !== bgm.on) { bgm.on = want; stopBgm(); if (want) loadBgm(want).catch(() => {}); }
-    if (map?.boss) { if (!bgm.wait.boss) loadBgm('boss').catch(() => {}); } else if (bgm.buf.boss) { delete bgm.buf.boss; delete bgm.wait.boss; } // 主の曲は、主の階に着いた時に読んでおき、離れたら捨てる
+    if (bossNear()) { if (!bgm.wait.boss) loadBgm('boss').catch(() => {}); } else if (bgm.buf.boss) { delete bgm.buf.boss; delete bgm.wait.boss; } // 主の曲は、主の階に着いた時（ろうそくが残りわずかな時）に読んでおき、要らなくなったら捨てる
     if (want && !bgm.now && bgm.buf[want]) playBgm(want);
   } catch (e) { bgm.broken = true; } // 曲だけの失敗なので、ゲームは続ける
 }
@@ -1308,9 +1438,10 @@ function bfs(m, sx, sy) {
   }
   return d;
 }
+const FLOOR_W = 42; // ふつうの階の広さ（マス）。2027-01-02 に60から狭くした。歩くだけの時間が7割あったため
 function genFloor(f, road = 'plain') {
   const boss = f % 5 === 0;
-  const W = boss ? 40 : 60, H = boss ? 48 : 60;
+  const W = boss ? 40 : FLOOR_W, H = boss ? 48 : FLOOR_W;
   const m = { W, H, t: new Uint8Array(W * H), rooms: [], boss, f, seed: (Math.random() * 1e9) | 0,
               explored: new Uint8Array(W * H), stairs: null, chests: [], arena: null, road, spot: null };
   if (boss) {
@@ -1321,7 +1452,7 @@ function genFloor(f, road = 'plain') {
     m.arena = arena;
     m.start = { x: (start.cx + 0.5) * TILE, y: (start.cy + 0.5) * TILE };
   } else {
-    const target = 8 + Math.min(6, Math.floor(f / 2));
+    const target = 6 + Math.min(2, Math.floor(f / 4));
     for (let tries = 0; tries < 400 && m.rooms.length < target; tries++) {
       const w = rndi(6, 12), h = rndi(6, 10), x = rndi(2, W - w - 3), y = rndi(2, H - h - 3);
       if (m.rooms.some(r => x < r.x + r.w + 3 && x + w + 3 > r.x && y < r.y + r.h + 3 && y + h + 3 > r.y)) continue;
@@ -1348,9 +1479,13 @@ function genFloor(f, road = 'plain') {
       m.spot = { k: way.spot, x: (r.cx + 0.5) * TILE, y: (r.cy + 0.5) * TILE, room: r };
     }
     const nChest = way.none ? 0 : 1 + (f > 3 && Math.random() < 0.5 ? 1 : 0) + (way.chests || 0);
-    for (let i = 0; i < nChest && others.length; i++) {
-      const r = others.splice(rndi(0, others.length - 1), 1)[0];
-      m.chests.push({ x: (r.x + rndi(1, r.w - 2) + 0.5) * TILE, y: (r.y + rndi(1, r.h - 2) + 0.5) * TILE, open: false });
+    for (let i = 0; i < nChest; i++) { // 1部屋に1つずつ。部屋が足りなければ、もう置いた部屋（階段の部屋も使う）の、離れた所に足す
+      const r = others.length ? others.splice(rndi(0, others.length - 1), 1)[0] : null, spare = m.rooms.filter(q => q !== s);
+      for (let k = 0; k < 40; k++) {
+        const q = r ?? pick(spare), b = { x: (q.x + rndi(1, q.w - 2) + 0.5) * TILE, y: (q.y + rndi(1, q.h - 2) + 0.5) * TILE, open: false };
+        if (!r && [m.stairs, m.spot, ...m.chests].some(o => o && dist2(o, b) < 90 ** 2)) continue;
+        m.chests.push(b); break;
+      }
     }
   }
   m.flow = new Int16Array(W * H).fill(-1);
@@ -1401,16 +1536,16 @@ function updateFlow() {
   if (k === flowFrom) return;
   flowFrom = k; map.flow = bfs(map, tx, ty);
 }
-function flowDir(e) {
+function flowDir(e, flow = map.flow) {
   const tx = Math.floor(e.x / TILE), ty = Math.floor(e.y / TILE), W = map.W;
-  const here = map.flow[ty * W + tx];
+  const here = flow[ty * W + tx];
   if (here < 0) return null;
   let best = here, bx = 0, by = 0;
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
     const nx = tx + dx, ny = ty + dy;
     if (isWallT(nx, ny)) continue;
     if (dx && dy && (isWallT(tx + dx, ty) || isWallT(tx, ty + dy))) continue;
-    const v = map.flow[ny * W + nx];
+    const v = flow[ny * W + nx];
     if (v >= 0 && v < best) { best = v; bx = dx; by = dy; }
   }
   if (!bx && !by) return null;
@@ -1446,6 +1581,11 @@ const ETYPES = {
   moth:     { name: '灯消しの蛾', r: 16, hp: 28,  dmg: 6,  spd: 150, xp: 9,  ai: 'moth',     zone: 3, from: 24, w: () => 22 },
   obsidian: { name: '黒曜の甲冑', r: 26, hp: 170, dmg: 18, spd: 45,  xp: 22, ai: 'obsidian', zone: 3, from: 26, w: () => 15 },
 };
+// 抽選では出ない敵。灯狩りは、階のろうそくが尽きると来る（動きは updateHunter）。攻撃は最大HPの何割かで決めるので、dmg は使わない
+const SOLO = {
+  hunter: { name: '灯狩り', r: 24, hp: 2700, dmg: 0, spd: 165, xp: 60, ai: 'hunter', zone: 0 },
+};
+const typeOf = k => ETYPES[k] ?? SOLO[k];
 const BOSSES = [
   { key: 'golem',      name: '岩殻の王 ドルグ',     r: 46, hp: 855,  dmg: 18, spd: 70,  xp: 120 },
   { key: 'mother',     name: '灯喰いの母 ネルヴァ', r: 36, hp: 1120, dmg: 20, spd: 95,  xp: 130 },
@@ -1460,7 +1600,7 @@ const dmgMul = f => (1 + 0.2 * (f - 1)) * Math.pow(1.05, f - 1);
 const ENEMY_DMG = 1.3; // ふつうの敵だけに掛ける攻撃の倍率（主は BOSSES の数字で決める）
 const xpMul = f => 1 + 0.18 * (f - 1);
 function makeEnemy(type, x, y, f, elite = false) {
-  const d = ETYPES[type];
+  const d = typeOf(type);
   const e = { type, name: d.name, ai: d.ai, x, y, r: d.r, hp: d.hp * hpMul(f), dmg: d.dmg * ENEMY_DMG * dmgMul(f), spd: d.spd * rnd(0.92, 1.08),
     xp: d.xp * xpMul(f), elite, boss: false, state: 'idle', st: 0, cd: rnd(0.4, 1.6), ang: rnd(0, TAU), aggro: false,
     kx: 0, ky: 0, flash: 0, touchCd: 0, wob: rnd(0, TAU), lastSwing: -1, lastDash: -1, burn: 0, backT: 0, orbAt: 0, lampAt: 0, stunT: 0, tornT: 0, hurtT: 0, stepT: 0, strikeT: 0, roarT: 0, walk: 0, left: false };
@@ -1528,7 +1668,7 @@ function spawnFloorEnemies(f) {
       list.push(makeEnemy(kk, (tx + 0.5) * TILE, (ty + 0.5) * TILE, f, Math.random() < eliteChance));
     }
   }
-  return list;
+  return giveTraits(list, f);
 }
 </script>
 <script>
@@ -1554,10 +1694,10 @@ function syncSlots() {
 }
 function newRun() {
   run = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), kept: 0, banked: 0, counted: false, over: false, rev: 0, savedAt: 0, told: 0, hold: null, up: clone(meta.up), // up は、潜った時の灯台の強化。中断して強化しても、効くのは次の挑戦から
-    floor: 1, kills: 0, shards: 0, shardLog: { kill: 0, floor: 0, boss: 0, scrap: 0, home: 0 }, found: 0, revived: false, bossesKilled: 0, pendingLv: 0, gift: 0, time: 0 }; // gift は、祭壇でもらったカードの残り
-  player = { x: 0, y: 0, r: 14, lv: 1, xp: 0, hp: 100, maxHp: 100, face: 0, swingT: 0, swingMax: 0.18, swingA: 0, chargeT: 0, parryT: 0, restT: 1, counter: null, atkCd: 0, iframes: 0, dashT: 0, dvx: 0, dvy: 0,
+    floor: 1, kills: 0, shards: 0, shardLog: { kill: 0, floor: 0, boss: 0, scrap: 0, home: 0 }, found: 0, revived: false, bossesKilled: 0, pendingLv: 0, gift: 0, time: 0, candle: newCandle(), hunts: 0, bestChain: 0, taught: 0, met: '' }; // gift は、祭壇でもらったカードの残り。hunts は、倒した灯狩りの数。taught は、ろうそくの知らせをどこまで出したか（1回の挑戦で1度ずつ）
+  player = { x: 0, y: 0, r: 14, lv: 1, xp: 0, hp: 100, maxHp: 100, face: 0, swingT: 0, swingMax: 0.18, swingA: 0, chargeT: 0, parryT: 0, restT: 1, braceT: 0, pressed: false, echoT: 0, returned: 0, setsOn: {}, counter: null, atkCd: 0, iframes: 0, dashT: 0, dvx: 0, dvy: 0,
     skills: perSkill(), slots: [null, null, null], cds: perSkill(), evo: perSkill(), whirlT: 0, spinT: 0, spinN: 0, dashMore: 0, strikes: [], orb: null, shieldHp: 0, shieldLite: false, shieldMax: 0, shieldT: 0, vowT: 0, vowPower: 0, mods: { atk: 1, hp: 1, aspd: 1, mspd: 1, crit: 0, leech: 0, def: 0, range: 1 },
-    eq: { weapon: null, armor: null, charm: null }, forge: { weapon: 0, armor: 0, charm: 0 }, wick: 1, wickUsed: false, pair: null, pairAt: 0, pairSaid: 0, duo: null, duoOn: null, acts: [], bound: [], autoAt: 0, shieldDuo: null, vowDuo: null, fastT: 0, dashFrom: null, dashTo: null, bag: [], stats: null, leechLeft: Infinity, leechAt: 0, hurtT: 0, twinT: 0, paralysis: 0, darkness: 0, chainPull: null, moving: false, walk: 0, pose: 0, poseT: 0, tall: false };
+    eq: { weapon: null, armor: null, charm: null }, forge: { weapon: 0, armor: 0, charm: 0 }, wick: 1, wickUsed: false, pair: null, pairAt: 0, pairSaid: 0, duo: null, duoOn: null, acts: [], bound: [], autoAt: 0, shieldDuo: null, vowDuo: null, fastT: 0, dashFrom: null, dashTo: null, bag: [], stats: null, leechLeft: Infinity, leechAt: 0, chainN: 0, chainT: 0, handAt: -9, hurtT: 0, twinT: 0, paralysis: 0, darkness: 0, chainPull: null, moving: false, walk: 0, pose: 0, poseT: 0, tall: false };
   const w0 = WEAPON_BASES.find(b => b.name === startWeapon);
   player.eq.weapon = makeItem(1, 0, 'weapon', 'normal'); player.eq.weapon.name = '古びた' + w0.name; player.eq.weapon.kind = w0.name;
   player.eq.weapon.base = { atk: 6 * w0.atk }; if (w0.aspd) player.eq.weapon.base.aspd = w0.aspd; if (w0.range) player.eq.weapon.base.range = w0.range;
@@ -1576,7 +1716,7 @@ const xpNeed = lv => Math.floor(12 * Math.pow(1.22, Math.min(lv, 16) - 1) * Math
 function calcStats(eq, forge = player.forge) {
   const p = player, u = run.up;
   const s = { atk: 14 + 1.5 * (p.lv - 1), hp: 100 + 8 * (p.lv - 1), def: (u.def || 0) * 3, crit: 0.05, critDmg: 1.5, aspd: 1, mspd: 1,
-    leech: 0, cdr: 0, shard: (u.shard || 0) * 0.1, range: 1, specials: {} };
+    leech: 0, cdr: 0, shard: (u.shard || 0) * 0.1, range: 1, specials: {}, sets: {} };
   for (const slot in eq) {
     const it = eq[slot]; if (!it) continue;
     const up = 1 + FORGE_STEP * forge[slot]; // 鍛冶台で鍛えた分。枠に付くので、装備を替えても残る。下がる性能（戦斧の遅さなど）はそのまま
@@ -1584,10 +1724,11 @@ function calcStats(eq, forge = player.forge) {
       const v = src[k] > 0 ? src[k] * up : src[k];
       if (k === 'aspd' || k === 'mspd') s[k] += v; else if (k === 'range') s.range += v; else s[k] += v;
     }
-    if (it.special) s.specials[it.special] = true;
+    if (it.special) { s.specials[it.special] = true; const k = SPECIALS[it.special].set; if (k) s.sets[k] = (s.sets[k] || 0) + 1; }
   }
   s.atk *= (1 + 0.06 * (u.atk || 0)) * p.mods.atk;
   s.hp *= (1 + 0.08 * (u.hp || 0)) * p.mods.hp;
+  { const k = SET.power[Math.min(3, Math.max(0, ...Object.values(s.sets)))]; s.atk *= 1 + k; s.hp *= 1 + k; } // セット装備
   s.def += p.mods.def;
   s.aspd = clamp(s.aspd * p.mods.aspd, 0.5, 2.6);
   s.mspd = clamp(s.mspd * p.mods.mspd, 0.6, 1.7);
@@ -1603,6 +1744,8 @@ function computeStats(init = false) {
   p.stats = s; p.maxHp = Math.round(s.hp);
   if (!init && p.maxHp > old) p.hp += p.maxHp - old;
   p.hp = Math.min(p.hp, p.maxHp);
+  if (!init) for (const k in s.sets) if (s.sets[k] >= 2 && s.sets[k] > (p.setsOn[k] || 0)) { toast(`${SETS[k].name} ${s.sets[k]}つ　`, SETS[k].color, setText(k, Math.min(3, s.sets[k])), 5000); play('fx_set', 0, 0, { follow: true, max: 0.7, color: SETS[k].color }); sfx('levelup'); } // 2つ目・3つ目がそろった
+  p.setsOn = { ...s.sets };
 }
 
 // ================= 階の開始 =================
@@ -1612,7 +1755,7 @@ function startFloor(road = 'plain') {
   player.x = map.start.x; player.y = map.start.y;
   player.chainPull = null; player.chargeT = 0; player.strikes = []; player.acts = []; player.bound = []; player.dashFrom = player.dashTo = { x: player.x, y: player.y };
   enemies = spawnFloorEnemies(run.floor);
-  eshots = []; pshots = []; hazards = []; drops = []; fx = []; texts = []; slashes = [];
+  eshots = []; pshots = []; hazards = []; drops = []; fx = []; texts = []; slashes = []; run.candle = newCandle();
   bossRef = map.boss ? enemies[0] : null;
   bossAwake = false; gaze = null; calm = 0; lightView = lightRadius() * 0.3; // 新しい階では、灯がだんだん広がる
   $('bossWrap').classList.add('hidden');
@@ -1620,7 +1763,8 @@ function startFloor(road = 'plain') {
   revealAround();
   miniDirty = true;
   const subtitle = map.boss ? 'この階には主がいる' : [run.floor % 10 === 1 && ZONES[zoneForFloor(run.floor) - 1].name, road !== 'plain' && ROADS[road].name].filter(Boolean).join('　');
-  showBanner(`地下 ${run.floor}階`, subtitle);
+  showBanner(`地下 ${run.floor}階`, subtitle); recFloor(map.boss ? '主' : road);
+  if (run.floor === 1) toast('ろうそく　', '#ffd88a', '尽きる前に階段へ。敵を倒すと少し延びる', 6000);
   if (run.floor === 2 && !player.wickUsed) toast('灯の明るさ　', '#ffb054', input.mode === 'touch' ? '右上のランタンで変えられる' : 'C かホイールで変えられる', 5000);
   updateHud(true);
 }
@@ -1671,7 +1815,7 @@ function descend(road = 'plain') {
 const nearSpot = () => !!map.spot && dist2(player, map.spot) < 52 * 52;
 // 使い終わった物は、薄れて消える（残っていると、まだ使えるように見えるため）
 function spendSpot() { const { k, x, y } = map.spot; map.spot = null; fx.push({ k: 'gone', spot: k, x, y, t: 0, max: 0.9 }); }
-const altarCost = () => Math.round(player.maxHp * ALTAR_COST);
+const altarCost = () => Math.round(player.maxHp * ALTAR_COST * (setOn('blood', 3) ? SET.altar : 1));
 function useSpot() {
   if (state !== 'play' || !nearSpot()) return;
   const s = map.spot, p = player;
@@ -1681,9 +1825,29 @@ function useSpot() {
     const h = Math.min(p.maxHp - p.hp, p.maxHp * SPRING_HEAL); p.hp += h; addText(p.x, p.y - 26, '+' + fmt(h), '#8be08b', 18); play('fx_heal', 0, 0, { follow: true, max: 0.7 }); burst(s.x, s.y - 8, 24, '#8fd3ff', 180); sfx('potion');
   } else {
     if (p.hp <= altarCost()) { toast('捧げるHPが足りない', '#e5484d'); sfx('deny'); return; } // 捧げて倒れることはない
-    addText(p.x, p.y - 24, fmt(altarCost()), '#ff6b6b', 18); p.hp -= altarCost(); run.gift++; run.pendingLv++; burst(s.x, s.y - 14, 24, '#e5484d', 220); shake = Math.max(shake, 6); sfx('crit', null, 0.6);
+    openAltar(); return;
   }
   spendSpot();
+}
+// 祭壇: カードをもらうか、装備の能力（レジェンドの特殊効果も）を、同じ枠のほかの装備へ移す。武器の種類ごとの能力は、同じ種類の武器へだけ。代償はどちらも同じで、1度使うと祭壇は消える
+const allGear = () => [...Object.values(player.eq).filter(Boolean), ...player.bag];
+const takers = it => allGear().filter(to => to !== it && to.slot === it.slot && to.special !== it.special && (!SPECIALS[it.special].kind || SPECIALS[it.special].kind === to.kind)).sort((a, b) => itemScore(b) - itemScore(a));
+const worn = it => player.eq[it.slot] === it;
+function payAltar() { const p = player, s = map.spot; addText(p.x, p.y - 24, fmt(altarCost()), '#ff6b6b', 18); p.hp -= altarCost(); burst(s.x, s.y - 14, 24, '#e5484d', 220); shake = Math.max(shake, 6); sfx('crit', null, 0.6); spendSpot(); }
+function altarCard() { run.gift++; run.pendingLv++; payAltar(); }
+function openAltar() {
+  const from = allGear().filter(it => it.special && !SPECIALS[it.special].set && takers(it).length); if (!from.length) { altarCard(); return; }
+  openPick('血の祭壇', `どれを選んでも、HPを${fmt(altarCost())}捧げる`, 'やめておく', [{ k: 'カード', n: '祭壇の恵み', icon: roadIcon('altar', run.floor), d: 'カードを1枚もらう', act: altarCard },
+    ...from.slice(0, 5).map(it => ({ k: `能力を移す　${worn(it) ? '装備中' : '持ち物'}`, n: it.name, icon: itemIcon(it), skill: true, d: SPECIALS[it.special].text, risk: 'この装備は消える', mark: '失', act: () => openTake(it) }))], true);
+}
+function openTake(it) {
+  openPick('移す先を選ぶ', `${it.name}の能力を移す`, 'やめておく', takers(it).slice(0, 6).map(to => ({ k: `${rarityOf(to).name}・Lv${to.ilvl}　${worn(to) ? '装備中' : '持ち物'}`, n: to.name, icon: itemIcon(to), d: itemLines(to).slice(0, 3).join('　'), risk: to.special ? SPECIALS[to.special].set ? `${SPECIALS[to.special].text}ではなくなる` : `今の能力「${SPECIALS[to.special].text}」は消える` : '', mark: '失', act: () => moveSpecial(it, to) })), true);
+}
+function moveSpecial(it, to) {
+  const p = player, s = map.spot, drop = v => { const i = p.bag.indexOf(v); if (i >= 0) p.bag.splice(i, 1); };
+  to.special = it.special; to.name = SPECIALS[to.special].pre + to.kind;
+  if (worn(it)) { p.eq[it.slot] = to; drop(to); } else drop(it); // 身に着けていた装備から移した時は、移した先をそのまま身に着ける
+  payAltar(); computeStats(); play('fx_mei', s.x, s.y, { max: 0.8, s: 1.5 }); sfx('legend'); toast('能力を移した：', '#ffb86a', to.name, 4000);
 }
 
 
@@ -1723,13 +1887,15 @@ function hitEnemy(e, mult, opt = {}) {
   if (e.state === 'statue') wakeStatue(e);
   const source = opt.source ?? player;
   const blocked = e.type === 'sentinel' && dist2(e, source) > 0 && Math.abs(angDiff(e.ang, angTo(e, source))) <= 1;
-  const armor = blocked ? 0.5 : e.type === 'obsidian' ? 0.7 : 1, raw = mult; // raw は、ここから増やす前の強さ
+  const armor = (blocked ? 0.5 : e.type === 'obsidian' ? 0.7 : 1) * (e.led > run.time ? TRAITS.chief.guard : 1), raw = mult; // raw は、ここから増やす前の強さ
   if (e.tornT > run.time) mult *= 1.35; // 裂ける影
+  const unseen = !e.aggro && !e.boss && !e.ghost; if (setOn('hunt', 3)) mult *= (e.ghost ? SET.ghost : 1) * (1 + SET.trophy * run.hunts); if (setOn('hush', 3) && unseen) mult *= SET.stab; if (setOn('blood', 2) && player.hp <= player.maxHp * 0.5) mult *= SET.rage; // セット装備
+  if (player.stats.specials.stride) mult *= 1 + Math.min(NAMED.strideMax, NAMED.stride * player.chainN); // 連なりの大剣
   if (player.vowT > 0) mult *= 1 + player.vowPower * (player.evo.vow == 2 && player.hp <= player.maxHp * 0.5 ? 2 : 1); // 血の誓い
   const { dmg, crit } = rollDmg(mult * armor);
   e.hp -= dmg; notice(e);
   if (!blocked) { e.flash = 0.09; e.hurtT = 0.2; }
-  const kb = (opt.kb ?? 160) * (e.boss ? 0.15 : e.type === 'brute' ? 0.4 : 1);
+  const kb = (opt.kb ?? 160) * (e.ghost ? 0 : e.boss ? 0.15 : e.type === 'brute' ? 0.4 : 1);
   const a = opt.ang ?? angTo(player, e);
   if (!e.telegraph && e.state !== 'wake') { e.kx += Math.cos(a) * kb; e.ky += Math.sin(a) * kb; }
   addText(e.x + rnd(-6, 6), e.y - e.r - 4, fmt(dmg), armor < 1 ? '#b4bac0' : opt.back ? '#9fe4ff' : crit ? '#ffd36b' : '#f3ece0', (crit || opt.back) && armor === 1 ? 20 : 14);
@@ -1742,6 +1908,10 @@ function hitEnemy(e, mult, opt = {}) {
   if (s.leech > 0) leechHeal(dmg * s.leech);
   const killed = e.hp <= 0;
   if (opt.basic && s.specials.thunder && Math.random() < 0.2) lightning(e);
+  if (killed && unseen && setOn('hush', 3)) { const h = Math.min(player.maxHp * SET.sip, player.maxHp - player.hp); player.hp += h; if (h >= 1) addText(player.x, player.y - 26, '+' + fmt(h), '#8be08b', 14); } // 忍び灯
+  if (opt.back && killed && s.specials.relay && run.candle.left > 0 && !map.boss) { run.candle.left = Math.min(CANDLE.max, run.candle.left + NAMED.wax); addText(e.x, e.y - e.r - 22, `灯 +${NAMED.wax}秒`, '#ffd88a', 15); } // 灯継ぎの短剣
+  if (opt.back && !killed && s.specials.pin && !(e.pinAt > run.time)) { e.pinAt = run.time + NAMED.again; stun(e, NAMED.hold); } // 縫い針の短剣
+  if (killed) chainUp(!opt.basic && run.time - player.handAt < CHAIN.hand); else if (player.chainN) player.chainT = Math.max(player.chainT, CHAIN.hold);
   if (killed) killEnemy(e);
   duoHit(e, raw, opt);
 }
@@ -1760,13 +1930,14 @@ function killEnemy(e) {
   if (e.fuse) e.fuse.cancelled = true;
   if (e.telegraph) e.telegraph.cancelled = true;
   if (e.fire && e.fire.boom) { const { x, y } = e, m = e.fire.boom; later(0.06, () => explodeAt(x, y, 70, m)); } // 影焼き
-  if (e.type === 'wax') hazards.push({ k: 'waxPool', x: e.x, y: e.y, r: 46, t: 0, max: 4, next: 0.5, dmg: e.dmg * 0.4 });
+  if (e.type === 'wax') hazards.push({ k: 'waxPool', by: e, x: e.x, y: e.y, r: 46, t: 0, max: 4, next: 0.5, dmg: e.dmg * 0.4 });
   run.kills++; meta.kills++;
-  if (e.boss) sfx('bossDie'); else sfx('kill', e, e.elite ? 0.8 : 1, KILL_VOICE[e.type]); // 精鋭は低い声
-  const sb = 1 + player.stats.shard, W = wickOf(e);
-  const sh = roundRand((e.boss ? 40 * (run.floor / 5) : e.elite ? 5 : 1) * sb * (ROADS[map.road].shard || 1) * W.shard);
+  if (e.boss || e.ghost) sfx('bossDie'); else sfx('kill', e, e.elite ? 0.8 : 1, KILL_VOICE[e.type]); // 精鋭は低い声
+  const sb = (1 + player.stats.shard) * (1 + CHAIN.shard * chainTier()), W = wickOf(e);
+  const sh = roundRand((e.boss ? 40 * (run.floor / 5) : e.ghost ? 12 : e.stray ? CANDLE.shard : e.elite ? 5 : 1) * sb * (ROADS[map.road].shard || 1) * W.shard);
   run.shards += sh; run.shardLog[e.boss ? 'boss' : 'kill'] += sh;
-  gainXp(e.xp);
+  gainXp(e.xp); if (e.ghost) hunterDown(e); else feedCandle(e);
+  if (e.trait) traitDeath(e);
   if (player.vowT > 0 && player.evo.vow == 1) player.vowT = Math.min(player.vowT + 1, SKILLS.vow.time + 2); // 渇き
   if (e.boss) bossFall(e);
   else leaveBody(e, e.type === 'beetle' ? 5 : 6, e.type === 'wax' ? 4 : 0.7); // 火薬虫の6は破裂の姿なので、自爆したときだけ使う。蝋人形は、蝋だまりが燃えている間（4秒）残す
@@ -1776,7 +1947,7 @@ function killEnemy(e) {
   // ドロップ
   const f = run.floor;
   if (e.boss) {
-    for (let i = 0; i < W.boss; i++) dropItem(e.x + rnd(-40, 40), e.y + rnd(-40, 40), makeItem(f, 0.8 + i * 0.4, null, i === 0 ? (Math.random() < W.legend ? 'legend' : 'rare') : null));
+    for (let i = 0; i < W.boss; i++) dropItem(e.x + rnd(-40, 40), e.y + rnd(-40, 40), i === 1 ? putSet(makeItem(f, 1.2, pick(['weapon', 'armor', 'charm']), 'rare')) : makeItem(f, 0.8 + i * 0.4, null, i === 0 ? (Math.random() < W.legend ? 'legend' : 'rare') : null));
     dropPotion(e.x, e.y + 30);
     run.bossesKilled++; meta.bosses++;
     $('bossWrap').classList.add('hidden');
@@ -1784,7 +1955,7 @@ function killEnemy(e) {
     map.stairs = { x: (a.cx + 0.5) * TILE, y: (a.cy + 0.5) * TILE };
     showBanner('主を討ち取った', '階段が現れた');
     shake = 14; hitstop = ART[enemyArt(e) + '_down'] ? 0.6 : 0.25; calm = ART[enemyArt(e) + '_down'] ? 1.8 : 0;
-  } else if (!e.minion) {
+  } else if (!e.minion && !e.ghost) {
     const chance = (e.elite ? 0.55 : 0.08) * W.drop;
     if (Math.random() < chance) dropItem(e.x, e.y, makeItem(f, (e.elite ? 0.6 : 0) + W.luck));
     if (Math.random() < (e.elite ? 0.35 : 0.06)) dropPotion(e.x + rnd(-10, 10), e.y + rnd(-10, 10));
@@ -1805,7 +1976,8 @@ function damagePlayer(amount, srcX, srcY, iframes = 0.35, solid = true) {
   if (player.iframes > 0 || player.dashT > 0 || state !== 'play') return 0;
   if (solid && srcX != null && player.parryT > 0) {
     const a = Math.atan2(srcY - player.y, srcX - player.x);
-    if (Math.abs(angDiff(player.swingA, a)) < 1.3) { player.parryT = 0; player.iframes = 0.4; player.counter = a; return -1; } // 反撃は、次の updatePlayer で出す（敵を動かしている途中で倒さないように）
+    if (input.mode === 'touch' || Math.abs(angDiff(player.swingA, a)) < 1.3) { player.parryT = 0; player.restT = 9; player.braceT = 0.2; // 指で遊ぶ時は向きを選べないので、どこから来てもはじける
+       player.iframes = 0.4; player.counter = a; player.returned = amount; return -1; } // 反撃は、次の updatePlayer で出す（敵を動かしている途中で倒さないように）
   }
   const s = player.stats;
   let dmg = amount * 100 / (100 + s.def * 1.6) * rnd(0.9, 1.1) * (warded() ? 0.5 : 1);
@@ -1814,7 +1986,7 @@ function damagePlayer(amount, srcX, srcY, iframes = 0.35, solid = true) {
     addText(player.x, player.y - 24, fmt(g), '#8fe3cf', 14); burst(player.x, player.y, 5, '#8fe3cf', 160);
     if (dmg < 0.5) { player.iframes = iframes; sfx('guard'); return 0; }
   }
-  const dealt = Math.min(player.hp, dmg);
+  const dealt = Math.min(player.hp, dmg); if (run.log) recHurt(dealt / player.maxHp); if (actor && hasTrait(actor, 'thief')) steal(actor);
   player.hp -= dmg; player.iframes = iframes; player.hurtT = 0.25; sfx('hurt');
   addText(player.x, player.y - 24, fmt(dmg), '#ff6b6b', 15);
   shake = Math.max(shake, 6);
@@ -1830,14 +2002,30 @@ function damagePlayer(amount, srcX, srcY, iframes = 0.35, solid = true) {
 }
 // 通常攻撃。武器の種類（STYLES）で、届く範囲・速さ・効き目が変わる
 const lightShield = () => player.shieldT > 0 && player.evo.shield == 2 && !player.shieldLite ? 1.25 : 1; // 軽い盾。合わせ技で張った小さい盾（shieldLite）には、変化は乗らない
-const aspdNow = () => player.stats.aspd * lightShield();
-function swing() {
+const aspdNow = () => player.stats.aspd * lightShield() * (1 + CHAIN.aspd * chainBoost() * chainTier()) * (player.echoT > 0 ? NAMED.echo : 1);
+// 片手剣: 攻撃ボタンを押し直した瞬間から parry 秒のあいだ、攻撃をはじく。振り続けている途中や、振った直後でも構えられる（2027-01-02 に、敵が増えて一息おけなくなったため、「振らずに待つ」から変えた）
+// 前に押してから rest 秒と、前に構えてから miss 秒がたっていなければ構えられない（連打や、当てずっぽうに押し続けるだけでは、あまりはじけないように）。はじけた時は、すぐ次も構えられる
+const canBrace = (p, st) => p.restT >= st.rest && p.braceT <= 0;
+function brace() {
+  const p = player, st = styleOf(p.eq.weapon); if (!st.miss) return;
+  if (canBrace(p, st)) { if (st.slip) { if (slip(st)) p.braceT = st.miss; } else { p.parryT = st.parry; p.braceT = st.miss; p.swingA = aimAngle(); } }
+  p.restT = 0;
+}
+// 短剣: 押し直すと、slip 点より近い敵の背後へすり抜ける。それから open 秒は、その敵のどこを突いても背中あつかいになる（2027-01-02 に、敵がいつもこちらを向いていて背中を突けなかったため足した）。次は miss 秒たってから
+function slip(st) {
+  const p = player, look = input.mode === 'mouse' && input.mouseSeen && !autoAim ? aimAngle() : null, near = inReach(st.slip).filter(e => e.state !== 'statue' && e.state !== 'wake' && los(p, e)).sort((a, b) => dist2(p, a) - dist2(p, b));
+  const e = (look != null && near.find(v => Math.abs(angDiff(look, angTo(p, v))) < 0.9)) || near[0]; if (!e) return false;
+  const a = angTo(p, e), R = e.r + p.r + 8, free = c => [[-1, -1], [1, -1], [-1, 1], [1, 1]].every(([i, j]) => !isWallP(c.x + i * p.r, c.y + j * p.r)) && los(e, c);
+  const to = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1].map(q => ({ x: e.x + Math.cos(a + q) * R, y: e.y + Math.sin(a + q) * R })).find(free); if (!to) return false;
+  const pose = playerFrame(p); for (let i = 0; i < 4; i++) fx.push({ k: 'ghost', x: p.x + (to.x - p.x) * i / 4, y: p.y + (to.y - p.y) * i / 4, a, t: -i * 0.02, max: 0.24, pose, color: st.color });
+  p.x = to.x; p.y = to.y; p.face = p.swingA = angTo(p, e); p.iframes = Math.max(p.iframes, 0.25); p.atkCd = 0; e.backT = Math.max(e.backT, run.time + st.open); sfx('dash', null, 1.25); return true;
+}
+function swing(again = false) { // again=刈り取りの大剣の2回目
   const p = player, s = p.stats, st = styleOf(p.eq.weapon);
   if (st.charge) { slam(1); return; }
   const a = aimAngle(), range = st.range * s.range, arc = st.arc;
   p.face = a; p.swingA = a; p.swingMax = p.swingT = st.rate < 0.8 ? 0.28 : 0.18 / Math.max(1, st.rate);
-  if (st.parry && p.restT >= st.rest) p.parryT = st.parry; // 連打しているだけでは、はじけない
-  p.restT = 0; p.slammed = false;
+  p.slammed = false;
   swingSeq++; sfx('swing', null, st.pitch);
   slashes.push({ x: p.x, y: p.y, a, arc, range, t: 0, max: arc > 2 ? 0.24 : 0.16, color: st.color, k: arc < 1 ? 'stab' : arc > 2 ? 'sweep' : null });
   const hits = []; let stab = null;
@@ -1848,9 +2036,11 @@ function swing() {
     if (Math.abs(angDiff(a, angTo(p, e))) > arc / 2 + Math.atan2(e.r, Math.max(d, 1)) || !canHit(p, e)) continue;
     const back = !!st.back && backOpen(e);
     hits.push(e); if (back) stab ??= e;
-    hitEnemy(e, st.mul * (back ? st.back : 1), { basic: true, ang: a, back });
+    hitEnemy(e, st.mul * (back ? st.back : 1) * (again ? NAMED.reap : 1), { basic: true, ang: a, back });
   }
-  if (stab) combo([stab], stab); else if (arc > 2 && (hits.length > 1 || hits.some(e => e.boss))) combo(hits, { x: p.x + Math.cos(a) * 45, y: p.y + Math.sin(a) * 45 });
+  if (again) return;
+  if (arc > 2 && hits.length >= 3 && s.specials.reap) later(0.2, () => { if (styleOf(p.eq.weapon).arc > 2) swing(true); });
+  if (stab) combo([stab], stab); else if (arc > 2 && (hits.length > 1 || hits.some(e => e.boss || e.ghost))) combo(hits, { x: p.x + Math.cos(a) * 45, y: p.y + Math.sin(a) * 45 });
   hitChests(p.x, p.y, range);
   p.atkCd = 1 / (2.2 * st.rate * aspdNow());
 }
@@ -1862,7 +2052,7 @@ const slamAt = a => ({ x: player.x + Math.cos(a) * 30, y: player.y + Math.sin(a)
 const slamRange = k => STYLES.戦斧.range * player.stats.range * (0.62 + 0.38 * k);
 const chargeTime = () => STYLES.戦斧.charge / aspdNow();
 function slam(k) {
-  const p = player, st = STYLES.戦斧, full = k >= 1, a = aimAngle(), c = slamAt(a), R = slamRange(k);
+  const p = player, st = STYLES.戦斧, full = k >= 1, a = aimAngle(), c = slamAt(a), R = slamRange(k), burn = p.stats.specials.burnout ? 1 + (map.boss ? NAMED.burnBoss : NAMED.burn * (1 - clamp(run.candle.left / CANDLE.max, 0, 1))) : 1;
   p.face = a; p.swingA = a; p.swingMax = p.swingT = 0.26; p.chargeT = 0; p.slammed = true; // 叩きつけた姿から始める
   swingSeq++; sfx(full ? 'slam' : 'swing', null, full ? st.pitch : 0.8);
   if (!full || !impact('slam', c.x, c.y, R)) fx.push({ k: 'ring', x: c.x, y: c.y, r: R, t: 0, max: full ? 0.32 : 0.2, color: st.color });
@@ -1870,23 +2060,26 @@ function slam(k) {
   const hits = [];
   for (const e of enemies) {
     if (e.hp <= 0 || e.state === 'sleep' && !e.boss || dist2(c, e) > (R + e.r) ** 2 || !canHit(p, e)) continue;
-    hits.push(e); hitEnemy(e, st.mul * (0.22 + 0.78 * k), { basic: true, kb: 120 + 360 * k });
+    hits.push(e); hitEnemy(e, st.mul * (0.22 + 0.78 * k) * burn, { basic: true, kb: 120 + 360 * k });
   }
+  if (full && p.stats.specials.quake) for (let i = 0; i < 6; i++) { const q = i * TAU / 5, d = i < 5 ? R * 0.58 : 0, x = c.x + Math.cos(q) * d, y = c.y + Math.sin(q) * d; if (!isWallP(x, y)) hazards.push({ k: 'trail', x, y, r: R * 0.42, t: 0, max: NAMED.quakeT, mult: NAMED.quake }); } // 地割りの斧
   if (full && hits.length) combo(hits, c);
   hitChests(c.x, c.y, R);
   p.atkCd = 1 / (2.2 * st.rate * aspdNow());
 }
+const giveBack = dmg => player.stats.specials.mirror ? NAMED.mirror * dmg / player.stats.atk : 0; // 鏡の剣が足して返す分。敵の強さで決まるので、武器が弱くても深い階で効く
 // 片手剣: はじいた相手の方へ、すぐに斬り返す
 function riposte(a) {
   const p = player, st = STYLES.片手剣, R = st.range * p.stats.range * 1.35;
-  const hits = []; p.face = a; p.swingA = a; p.swingMax = p.swingT = 0.18; p.restT = 0; p.slammed = false; p.atkCd = 0.12; p.iframes = Math.max(p.iframes, 0.4);
+  const hits = []; p.face = a; p.swingA = a; p.swingMax = p.swingT = 0.18; p.slammed = false; p.atkCd = 0.12; p.iframes = Math.max(p.iframes, 0.4);
   sfx('guard', null, 1.25); hitstop = Math.max(hitstop, 0.07); shake = Math.max(shake, 5);
   addText(p.x, p.y - 34, 'はじいた', '#fff3c8', 15); burst(p.x + Math.cos(a) * 20, p.y + Math.sin(a) * 20, 12, '#fff3c8', 240); play('fx_parry', p.x + Math.cos(a) * 24, p.y - 8 + Math.sin(a) * 24, { a: a + Math.PI / 4, max: 0.3 }); // 絵は右上へはじける向き
   slashes.push({ x: p.x, y: p.y, a, arc: 1.9, range: R, t: 0, max: 0.2, color: '#fff3c8', k: 'sweep' });
   for (const e of enemies) {
     if (e.hp <= 0 || e.state === 'sleep' || dist2(p, e) > (R + e.r) ** 2 || !canHit(p, e)) continue;
-    if (Math.abs(angDiff(a, angTo(p, e))) < 0.95 + Math.atan2(e.r, Math.max(Math.sqrt(dist2(p, e)), 1))) { hits.push(e); hitEnemy(e, st.counter, { basic: true, ang: a, kb: 320 }); }
+    if (Math.abs(angDiff(a, angTo(p, e))) < 0.95 + Math.atan2(e.r, Math.max(Math.sqrt(dist2(p, e)), 1))) { hits.push(e); hitEnemy(e, st.counter + giveBack(p.returned), { basic: true, ang: a, kb: 320 }); }
   }
+  if (p.stats.specials.echo) { p.echoT = NAMED.echoT; burst(p.x, p.y - 10, 14, '#ffe08a', 200); }
   combo(hits, { x: p.x + Math.cos(a) * 40, y: p.y + Math.sin(a) * 40 }); // 弾をはじいたときは、当てた敵がいなくても出る
 }
 // ================= 合わせ技 =================
@@ -1917,7 +2110,7 @@ const COMBO_DO = {
     for (const v of hazards) if (v.mini) v.cancelled = true; const ok = !isWallP(c.x, c.y);
     hazards.push({ k: 'lantern', mini: true, x: ok ? c.x : player.x, y: ok ? c.y : player.y, r: 8, t: 0, max: 3, next: 0.2, every: 0.5, mult: 0.2 * w.all * up }); sfx('equip', c, 1.1);
   },
-  bind(hits, c, w, up) { fx.push({ k: 'bind', x: c.x, y: c.y, r: 46, a: 0, arc: TAU, t: 0, max: 0.35 }); for (const e of hits) { stun(e, 0.5 * w.each * up); if (e.boss) hitEnemy(e, 0.5 * w.each * up, { kb: 0, color: '#a98bd0' }); } sfx('dash', c, 0.7); },
+  bind(hits, c, w, up) { fx.push({ k: 'bind', x: c.x, y: c.y, r: 46, a: 0, arc: TAU, t: 0, max: 0.35 }); for (const e of hits) { stun(e, 0.5 * w.each * up); if (e.boss || e.ghost) hitEnemy(e, 0.5 * w.each * up, { kb: 0, color: '#a98bd0' }); } sfx('dash', c, 0.7); },
   // 灯の盾を張っている間は量だけ足し、時間は延ばさない（延ばすと、大きい盾がずっと消えなくなる）
   shield(hits, c, w, up) { const p = player, cap = p.maxHp * SKILLS.shield.guard(p.skills.shield); if (p.shieldT <= 0) { p.shieldHp = 0; p.shieldLite = true; } p.shieldHp = Math.min(Math.max(cap, p.shieldHp), p.shieldHp + p.maxHp * 0.01 * w.all * up); p.shieldMax = Math.max(cap, p.shieldHp); if (p.shieldLite) p.shieldT = 3; burst(p.x, p.y, 8, '#8fe3cf', 140); sfx('guard', null, 1.1); },
   vow(hits, c, w, up) { const p = player, h = Math.min(p.maxHp - p.hp, p.maxHp * 0.01 * w.all * up); p.hp += h; if (h >= 1) addText(p.x, p.y - 26, '+' + fmt(h), '#8be08b', 14); burst(c.x, c.y, 10, '#e5484d', 160); },
@@ -2112,6 +2305,8 @@ function useSkill(k) {
     for (const b of angs) pshots.push({ x: player.x + Math.cos(b) * 18, y: player.y + Math.sin(b) * 18, vx: Math.cos(b) * 620, vy: Math.sin(b) * 620, r: 9, life: 0.85, mult: sk.mult(r), ...(player.evo.bolt == 2 ? { pierce: new Set(), life: 1.3 } : { split: player.evo.bolt == 1 }) });
     player.face = a; player.pose = POSE.bolt; player.poseT = 0.22; sfx('fire'); if (player.vowDuo && player.vowDuo.k === 'bolt+vow') cd *= 0.5; // 血の火
   } else if (CAST[k](r, sk) === false) { sfx('deny'); return; } // 相手がいなければ、使わなかったことにする
+  if (run.log) run.log.use[k] = (run.log.use[k] || 0) + 1;
+  if (!autoAim) player.handAt = run.time;
   player.cds[k] = cd; player.cdMax = player.cdMax || {}; player.cdMax[k] = cd;
   duoUse(k);
 }
@@ -2138,16 +2333,16 @@ const CAST = {
     for (const e of inReach(R)) {
       if (!wide && Math.abs(angDiff(a, angTo(player, e))) > 0.75 + Math.atan2(e.r, Math.max(Math.sqrt(dist2(player, e)), 1))) continue;
       player.bound.push(e); stun(e, sk.hold(r)); if (player.evo.bind == 1) e.tornT = run.time + 4;
-      hitEnemy(e, sk.mult(r) * (e.boss ? sk.boss : 1), { kb: 0, color: '#a98bd0' });
+      hitEnemy(e, sk.mult(r) * (e.boss || e.ghost ? sk.boss : 1), { kb: 0, color: '#a98bd0' });
     }
     raiseHand(); sfx('dash', null, 0.7);
   },
   shield(r, sk) { player.shieldLite = false; player.shieldDuo = null; player.shieldHp = player.shieldMax = player.maxHp * sk.guard(r); player.shieldT = sk.time; raiseHand(); sfx('guard', null, 0.8); },
   vow(r, sk) { player.hp -= player.hp * sk.cost; player.vowT = sk.time; player.vowPower = sk.power(r); player.vowDuo = null; burst(player.x, player.y, 14, '#e5484d', 200); raiseHand(); sfx('crit', null, 0.7); },
 };
-// 敵の動きを止める。構えていた技は、その場で消える。主と、像・自爆の途中の敵は止まらない
+// 敵の動きを止める。構えていた技は、その場で消える。主と灯狩り、像・自爆の途中の敵は止まらない
 function stun(e, sec) {
-  if (e.boss || e.hp <= 0 || e.fuse || e.state === 'statue' || e.state === 'wake' || e.state === 'fade') return;
+  if (e.boss || e.ghost || e.hp <= 0 || e.fuse || e.state === 'statue' || e.state === 'wake' || e.state === 'fade') return;
   e.stunT = Math.max(e.stunT, sec); if (e.telegraph) { e.telegraph.cancelled = true; e.telegraph = null; } if (e.aimLine) { e.aimLine.cancelled = true; e.aimLine = null; }
   if (e.state !== 'idle') { e.state = 'idle'; e.cd = Math.max(e.cd, 0.6); }
 }
@@ -2208,13 +2403,13 @@ function addText(x, y, txt, color, size) { if (texts.length < 80) texts.push({ x
 <script>
 "use strict";
 // ================= 敵の行動 =================
-function step(e, a, len) { e.ang = a; if (len) { e.walk += len; e.stepT = 0.12; } moveEnt(e, Math.cos(a) * len, Math.sin(a) * len); }
+function step(e, a, len) { e.ang = a; if (e.led > run.time) len *= TRAITS.chief.spd; if (len) { e.walk += len; e.stepT = 0.12; } moveEnt(e, Math.cos(a) * len, Math.sin(a) * len); }
 function contact(e, mul = 1) {
   if (e.touchCd <= 0 && dist2(e, player) < (e.r + player.r + 2) ** 2) { damagePlayer(e.dmg * mul, e.x, e.y); e.touchCd = 0.8; }
 }
 function enemyShot(e, a, spd, dmg, r = 8, color = '#c58bff') {
   if (eshots.length >= 160) return;
-  const shot = { x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r, dmg, life: 4, color,
+  const shot = { by: e, x: e.x + Math.cos(a) * e.r, y: e.y + Math.sin(a) * e.r, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, r, dmg, life: 4, color,
     lift: ART[enemyArt(e)] ? (SHOT_FROM[e.type] ?? 0) * artScale(e) : 0 }; // 見た目だけ手の高さから出す（当たる位置は変わらない）
   eshots.push(shot); e.strikeT = 0.25; sfx('shot', e);
   return shot;
@@ -2225,9 +2420,9 @@ function rangeAngle(e, chase, d, near, far) {
   return chase + Math.PI / 2 * (Math.sin(e.wob * 0.25) > 0 ? 1 : -1);
 }
 function wakeStatue(e) { e.state = 'wake'; e.st = 0.6; notice(e); }
-function enemyFixed(e) { return e.boss || e.fuse || e.telegraph || e.state === 'statue' || e.state === 'wake' || e.state === 'lunge'; }
+function enemyFixed(e) { return e.boss || e.ghost || e.fuse || e.telegraph || e.state === 'statue' || e.state === 'wake' || e.state === 'lunge'; }
 function lineHazard(e, len, w, delay) {
-  const h = { k: 'line', x: e.x, y: e.y, a: e.ang, len, w, t: 0, max: delay };
+  const h = { k: 'line', by: e, x: e.x, y: e.y, a: e.ang, len, w, t: 0, max: delay };
   hazards.push(h);
   return h;
 }
@@ -2253,9 +2448,9 @@ function shadeReappear(e) {
   burst(e.x, e.y, 10, '#8565a1', 90);
 }
 function updateEnemies(dt) {
-  const light = player.stats.light * lightMul(); // 暗いほど、敵にも気づかれにくい
-  for (const e of enemies) {
-    if (e.hp <= 0) continue;
+  const light = hidden() ? 300 * lightMul() * SET.seen : player.stats.light * lightMul(); // 暗いほど、敵にも気づかれにくい
+  actKind = '体'; for (const e of enemies) {
+    if (e.hp <= 0) continue; actor = e;
     if (e.stunT > 0) { // 縫い止められているあいだは、何もしない（吹き飛びはする）
       e.stunT -= dt; e.flash = Math.max(0, e.flash - dt); e.hurtT -= dt; notice(e);
       if (e.kx || e.ky) { moveSafe(e, e.kx * dt, e.ky * dt); const k = Math.pow(0.0008, dt); e.kx *= k; e.ky *= k; }
@@ -2271,6 +2466,7 @@ function updateEnemies(dt) {
       if (Math.abs(e.kx) + Math.abs(e.ky) < 6) e.kx = e.ky = 0;
     }
     if (e.boss) { updateBoss(e, dt); continue; }
+    if (e.ghost) { updateHunter(e, dt); continue; }
     const d = Math.sqrt(dist2(e, player));
     const fd = flowAt(e);
     if (!e.aggro) {
@@ -2281,6 +2477,7 @@ function updateEnemies(dt) {
         continue;
       }
     }
+    if (e.loot) { flee(e, dt); continue; }
     if ((fd < 0 || fd > 30) && !(ETYPES[e.type]?.zone === 3 && e.state !== 'idle')) { e.aggro = false; continue; }
     const see = d < 420 && los(e, player);
     const chase = see ? angTo(e, player) : (flowDir(e) ?? angTo(e, player));
@@ -2487,10 +2684,10 @@ function updateEnemies(dt) {
   }
   // 押し合い
   for (let i = 0; i < enemies.length; i++) {
-    const a = enemies[i]; if (a.hp <= 0 || a.state === 'fade') continue;
+    const a = enemies[i]; if (a.hp <= 0 || a.state === 'fade' || a.ghost) continue;
     const fixedA = enemyFixed(a);
     for (let j = i + 1; j < enemies.length; j++) {
-      const b = enemies[j]; if (b.hp <= 0 || b.state === 'fade') continue;
+      const b = enemies[j]; if (b.hp <= 0 || b.state === 'fade' || b.ghost) continue;
       const dx = b.x - a.x, dy = b.y - a.y, m = a.r + b.r, d2 = dx * dx + dy * dy;
       if (d2 < m * m && d2 > 0.01) {
         const d = Math.sqrt(d2), push = (m - d) / 2, nx = dx / d, ny = dy / d;
@@ -2507,6 +2704,156 @@ function updateEnemies(dt) {
     }
   }
 }
+// ================= 階の制限時間（ろうそく） =================
+// 主の階のほかは、階ごとに1本のろうそくが燃える。敵を倒すと少し延びる。見えない所から小さな群れが追ってきて、半分を切ると階の敵みんなが寄ってきて群れも増え、尽きると灯狩りが来る
+// max=長さ（秒）／ kill・elite・stray=ふつうの敵・精鋭・群れの敵を倒した時に延びる秒 ／ half=敵が寄ってくる残りの秒 ／ low=残りわずかの合図を出す秒 ／ slow・fast=群れの間（秒。半分を切る前と後）／ hear=寄ってくる敵までの道のり（マス）
+// pack=群れの数（深いほど増える）／ crowd=追ってくる敵がこれだけいる時は、群れを足さない ／ hp・xp・shard=群れの敵のHP・経験値・欠片が、ふつうの敵の何倍か ／ again=灯狩りを倒した後に、もう一度ともる長さ
+const CANDLE = { max: 50, kill: 0.8, elite: 3, stray: 0.3, half: 25, low: 12, slow: 11, fast: 7, hear: 24, pack: 3, crowd: 12, hp: 0.5, xp: 0.15, shard: 0.15, again: 35 };
+// 灯狩り。hit=1振りで減るHP（最大HPの何倍か）／ cast=影の手で減るHP ／ grow=1体倒すごとに、次のHPが何倍になるか ／ sting=1体倒すごとに増える hit ／ reach・half=振りの届く長さと、片側の角度 ／ wind=振りかぶる秒
+const HUNT = { hit: 0.5, cast: 0.25, grow: 1.6, sting: 0.08, reach: 112, half: 1.15, wind: 0.65 };
+const hidden = () => setOn('hush', 2) && player.wick === 0; // 忍び灯: 灯を絞っている間は、ろうそくが短くなっても敵が寄ってこない
+const newCandle = () => ({ left: CANDLE.max, next: CANDLE.slow, told: 0 }); // told は、出した合図（1 半分 ／ 2 残りわずか）
+const hunter = () => enemies.find(e => e.ghost && e.hp > 0) || null;
+const gloom = () => map.boss ? 0 : clamp(1 - run.candle.left / CANDLE.half, 0, 1); // 暗さ（0 いつも通り 〜 1 尽きた）
+function updateCandle(dt) {
+  const c = run.candle; eating = null; if (map.boss) return;
+  if (c.left <= 0) { if (!hunter()) callHunter(); return; }
+  eating = findEater(); if (eating) { const v = dt * TRAITS.eater.rate; eating.ate = (eating.ate || 0) + v; c.left -= v; }
+  c.left = Math.max(0, c.left - dt * (setOn('hunt', 2) ? SET.wax : 1)); const half = c.left <= CANDLE.half;
+  if (half && !c.told) { c.told = 1; c.next = Math.min(c.next, 1.5); if (run.taught < 1) { run.taught = 1; toast('ろうそく　', '#ffb054', '半分を切ると、敵が寄ってくる', 3500); } }
+  if (c.left <= CANDLE.low && c.told < 2) { c.told = 2; sfx('fuse'); if (run.taught < 2) { run.taught = 2; toast('ろうそく　', '#ff7a6b', '尽きると、灯狩りが来る', 3500); } }
+  if (half && !hidden()) for (const e of enemies) if (!e.aggro && e.hp > 0 && e.state !== 'statue') { const f = flowAt(e); if (f >= 0 && f <= CANDLE.hear) notice(e); }
+  c.next -= dt; if (c.next <= 0) { c.next = half ? CANDLE.fast : CANDLE.slow; callPack(); }
+  if (c.left <= 0) callHunter();
+}
+function feedCandle(e) { const c = run.candle; if (c.left > 0 && !map.boss) c.left = Math.min(CANDLE.max, c.left + (e.stray ? CANDLE.stray : e.elite ? CANDLE.elite : CANDLE.kill) + (e.ate || 0)); } // ate は、蝋喰いが喰った分
+// 灯守りから歩いて near〜far マスの床
+function cellsAway(near, far) { const L = [], W = map.W; for (let k = 0; k < map.flow.length; k++) if (map.flow[k] >= near && map.flow[k] <= far) L.push({ x: (k % W + 0.5) * TILE, y: (Math.floor(k / W) + 0.5) * TILE }); return L; }
+// 見えない所から、追ってくる群れ。もろいが、経験値と欠片は少なく、物は落とさない
+function callPack() {
+  if (enemies.filter(e => e.hp > 0 && e.aggro).length >= CANDLE.crowd) return;
+  const cells = cellsAway(7, 13).filter(c => !los(c, player)); if (!cells.length) return;
+  const at = pick(cells), types = floorEnemyTypes(run.floor).filter(o => o.k !== 'statue' && o.k !== 'toad'), n = CANDLE.pack + Math.floor(run.floor / 10);
+  cells.sort((a, b) => dist2(a, at) - dist2(b, at));
+  for (const c of cells.slice(0, n)) {
+    const e = makeEnemy(weighted(types).k, c.x, c.y, run.floor); e.hp = e.maxHp = e.hp * CANDLE.hp; e.xp *= CANDLE.xp;
+    Object.assign(e, { minion: true, stray: true, aggro: true }); enemies.push(e); burst(c.x, c.y, 8, '#4a4468', 120);
+  }
+}
+// 灯狩りを呼ぶ。階段へ逃げる道をふさがないように、階段と反対の側から現れる
+function callHunter() {
+  const p = player, away = map.stairs ? angTo(map.stairs, p) : rnd(0, TAU), L = cellsAway(3, 40).filter(c => { const d = dist2(c, p); return d > 190 ** 2 && d < 280 ** 2; });
+  const at = L.sort((a, b) => Math.abs(angDiff(away, angTo(p, a))) - Math.abs(angDiff(away, angTo(p, b))))[0] ?? { x: clamp(p.x + Math.cos(away) * 240, TILE, (map.W - 1) * TILE), y: clamp(p.y + Math.sin(away) * 240, TILE, (map.H - 1) * TILE) };
+  const e = makeEnemy('hunter', at.x, at.y, run.floor); e.hp = e.maxHp = e.hp * HUNT.grow ** run.hunts;
+  Object.assign(e, { ghost: true, stray: true, aggro: true, wick: 1, state: 'rise', st: 1.2, spd: SOLO.hunter.spd, cd: 0, castCd: 4, ang: angTo(at, p) }); enemies.push(e);
+  sfx('roar', null, 0.7); shake = Math.max(shake, 8); play('fx_hunt', at.x, at.y + e.r * 0.9, { max: 1.1, s: 1.5 }); burst(at.x, at.y, 30, '#4a4468', 260);
+  $('bossName').textContent = e.name; $('bossWrap').classList.remove('hidden'); showBanner('灯狩りが来た', '階段へ逃げるか、倒すか', true); return e;
+}
+// 倒すと、伝説の装備を1つ必ず落とす。ろうそくはもう一度短くともり、次に来る灯狩りは強くなる
+function hunterDown(e) {
+  run.hunts++; Object.assign(run.candle, { left: CANDLE.again, next: CANDLE.slow, told: 0 }); $('bossWrap').classList.add('hidden');
+  for (let i = 0; i < (setOn('hunt', 3) ? 2 : 1); i++) dropItem(e.x - i * 30, e.y, makeItem(run.floor, 0, null, 'legend')); dropPotion(e.x + 24, e.y + 10);
+  showBanner('灯狩りを退けた', 'ろうそくに、もう一度火がついた'); shake = 12; hitstop = 0.25;
+}
+// 壁を抜けて、まっすぐ追ってくる。灯守りより少しだけ遅い。振りかぶってから広く薙ぎ、離れていれば足元から影の手を伸ばす
+function updateHunter(e, dt) {
+  const p = player, d = Math.sqrt(dist2(e, p)), a = angTo(e, p), see = !isWallP(e.x, e.y) && los(e, p), share = v => p.maxHp * v * (1 + p.stats.def * 0.016); // 防御力で減る分を見込んで、減るHPを割合でそろえる
+  e.castCd -= dt;
+  if (e.state === 'wind') { if (e.st <= 0) { e.dmg = share(Math.min(0.9, HUNT.hit + HUNT.sting * run.hunts)); enemySlash(e, HUNT.reach, HUNT.half); e.state = 'recover'; e.st = 0.45; e.cd = 1; sfx('slam', e, 1.2); } return; }
+  if (e.state === 'cast') {
+    if (e.st <= 0) {
+      const lead = p.moving ? 150 : 0, face = Math.atan2(input.vy, input.vx), spots = [[0, 0], [Math.cos(face) * lead, Math.sin(face) * lead], [rnd(-110, 110), rnd(-110, 110)]]; // 今いる所・走っていく先・その近く
+      for (const [dx, dy] of spots) if (!isWallP(p.x + dx, p.y + dy)) circleHazard(p.x + dx, p.y + dy, 58, 0.95, share(HUNT.cast)).look = 'arm';
+      e.state = 'recover'; e.st = 0.35; e.castCd = 6;
+    } return;
+  }
+  if (e.state === 'rise' || e.state === 'recover') { if (e.st <= 0) e.state = 'idle'; return; }
+  if (see && d <= HUNT.reach - 14 && e.cd <= 0) { e.state = 'wind'; e.st = HUNT.wind; e.ang = a; sfx('fuse', e, 0.7); return; }
+  if (see && d > 150 && d < 460 && e.castCd <= 0) { e.state = 'cast'; e.st = 0.5; e.ang = a; return; }
+  if (d > e.r + p.r) { const v = Math.min(e.spd, 205 * p.stats.mspd * 0.85) * dt; e.ang = a; e.x += Math.cos(a) * v; e.y += Math.sin(a) * v; e.walk += v; e.stepT = 0.12; }
+}
+// ================= 精鋭の個性 =================
+// 精鋭は、地下 TRAIT_FROM 階から個性を1つ、地下 TRAIT_TWO 階から2つ持つ。e.trait に「chief+blast」のように名前を入れておく（中断の保存には、敵の文字と数だけが残るため）
+// not=この個性を持たせない敵
+// 群れの頭: near=届く距離 ／ spd=周りの敵の足 ／ guard=周りの敵が受けるダメージ ／ daze=倒した時に、率いられた敵がひるむ秒
+// 分かれ身: n=分かれる数 ／ hp・dmg・r・xp=同じ種類のふつうの敵の何倍か。落とし物はなく、ろうそくと欠片は追ってくる群れと同じ扱い
+// 蝋喰い: near=届く距離 ／ rate=1秒に余分に減る秒。倒すと、喰った分がろうそくに戻る
+// 道連れ: r=爆発の半径 ／ wait=倒してから爆発するまでの秒 ／ dmg=灯守りへの強さ（その精鋭の攻撃の何倍か）／ mult=周りの敵への強さ（灯守りの攻撃力の何倍か）
+// 灯盗み: base=奪う欠片（これに階の数を足す）／ back=倒すと何倍になって戻るか ／ time=逃げ切るまでの秒 ／ spd=逃げる速さ（灯守りの足の何倍か。必ず追いつける）
+const TRAITS = {
+  chief: { name: '群れの頭', color: '#ffb054', tip: '周りの敵を速く硬くする', not: ['beetle'], near: 200, spd: 1.25, guard: 0.7, daze: 1 },
+  split: { name: '分かれ身', color: '#a8d86a', tip: '倒すと、3体に分かれる', not: [], n: 3, hp: 0.35, dmg: 0.6, r: 0.8, xp: 0.2 },
+  eater: { name: '蝋喰い', color: '#f0a0d8', tip: 'ろうそくが倍の速さで減る', not: ['beetle', 'statue'], near: 280, rate: 1 },
+  blast: { name: '道連れ', color: '#ff6b5a', tip: '倒した少し後に爆発する', not: [], r: 105, wait: 0.8, dmg: 1, mult: 2.5 },
+  thief: { name: '灯盗み', color: '#7fc8ff', tip: '欠片を奪って逃げる', not: ['beetle', 'statue', 'toad', 'obsidian', 'brute'], base: 4, back: 2, time: 12, spd: 0.8 },
+};
+const TRAIT_KEYS = Object.keys(TRAITS), TRAIT_FROM = 3, TRAIT_TWO = 21;
+const hasTrait = (e, k) => !!e.trait && e.trait.includes(k), traitsOf = e => e.trait ? TRAIT_KEYS.filter(k => hasTrait(e, k)) : [];
+let eating = null; // 今、ろうそくを喰っている蝋喰い
+// 5つを混ぜた束から順に配る（同じ個性ばかりの階にならないように）
+function giveTraits(list, f) {
+  if (f < TRAIT_FROM) return list; let deck = [];
+  const draw = (e, have) => { const at = () => deck.findIndex(k => k !== have && !TRAITS[k].not.includes(e.type)); if (at() < 0) deck = [...deck, ...shuffle(TRAIT_KEYS.slice())]; return deck.splice(at(), 1)[0]; };
+  for (const e of list) if (e.elite) { e.trait = draw(e); if (f >= TRAIT_TWO) e.trait += '+' + draw(e, e.trait); }
+  return list;
+}
+function findEater() { return enemies.find(e => hasTrait(e, 'eater') && e.hp > 0 && e.aggro && e.stunT <= 0 && dist2(e, player) < TRAITS.eater.near ** 2 && los(e, player)) ?? null; }
+// 群れの頭のそばの敵に印を付け、初めて会った個性は、何をするかを1度だけ知らせる
+function updateTraits() {
+  for (const e of enemies) {
+    if (!e.trait || e.hp <= 0 || !e.aggro) continue;
+    if (hasTrait(e, 'chief')) for (const o of enemies) if (o !== e && o.hp > 0 && !o.boss && !o.ghost && !o.loot && !hasTrait(o, 'chief') && dist2(o, e) < TRAITS.chief.near ** 2) o.led = run.time + 0.2;
+    for (const k of traitsOf(e)) if (!run.met.includes(k) && dist2(e, player) < 340 ** 2 && los(e, player)) { run.met += k + ' '; const v = TRAITS[k]; toast(v.name + '　', v.color, v.tip, 4500); }
+  }
+}
+function traitDeath(e) {
+  if (e.loot) { const n = e.loot * TRAITS.thief.back; run.shards += n; run.shardLog.kill += n; addText(e.x, e.y - e.r - 24, `欠片 +${n}`, '#ffc27a', 18); burst(e.x, e.y, 20, '#ffb054', 240); sfx('get', e, 1.2); }
+  if (hasTrait(e, 'chief')) { let n = 0; for (const o of enemies) if (o.hp > 0 && o.led > run.time && dist2(o, e) < (TRAITS.chief.near + 40) ** 2) { o.led = 0; stun(o, TRAITS.chief.daze); n++; } if (n) sfx('guard', e, 0.7); }
+  if (hasTrait(e, 'split')) { play('fx_split', e.x, e.y, { max: 0.4, s: Math.max(1, e.r / 20), color: TRAITS.split.color }); const { type, x, y, r } = e; later(0.12, () => splitInto(type, x, y, r)); } // 倒したのと同じ一撃で、分かれた方まで倒れないように、少し待つ
+  if (hasTrait(e, 'blast')) {
+    const T = TRAITS.blast, h = circleHazard(e.x, e.y, T.r, T.wait, e.dmg * T.dmg, () => { sfx('boom', h); for (const o of enemies.slice()) if (o.hp > 0 && dist2(o, h) < (T.r + o.r) ** 2 && canHit(h, o)) hitEnemy(o, T.mult, { ang: angTo(h, o), kb: 220, color: '#ff9a4a', source: h }); });
+    Object.assign(h, { by: e, look: 'blast', kind: '道連れ' }); sfx('fuse', e);
+  }
+}
+function splitInto(type, x, y, r) {
+  const T = TRAITS.split, a0 = angTo(player, { x, y });
+  for (let i = 0; i < T.n; i++) {
+    const a = a0 + TAU * i / T.n, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r, ok = !isWallP(px, py), e = makeEnemy(type, ok ? px : x, ok ? py : y, run.floor);
+    e.hp = e.maxHp = e.hp * T.hp; e.dmg *= T.dmg; e.r *= T.r; e.xp *= T.xp; e.name = '分かれた' + e.name;
+    Object.assign(e, { minion: true, stray: true, aggro: true, state: 'idle', kx: Math.cos(a) * 200, ky: Math.sin(a) * 200 }); enemies.push(e);
+  }
+}
+// 灯盗みの攻撃が当たると、欠片を奪って逃げる。もう記録に入れた分（run.banked）は奪わない
+function steal(e) {
+  const T = TRAITS.thief, n = Math.min(T.base + run.floor, run.shards - run.banked, run.shardLog.kill); if (e.hp <= 0 || e.loot || !(n >= 1)) return;
+  run.shards -= n; run.shardLog.kill -= n; e.loot = n; e.loseT = T.time; e.led = 0;
+  if (e.telegraph) { e.telegraph.cancelled = true; e.telegraph = null; }
+  addText(player.x, player.y - 42, `欠片 −${n}`, T.color, 18); burst(player.x, player.y, 14, '#ffb054', 200); sfx('scrap', e, 1.2);
+}
+// 灯守りより先に着ける、遠い所をめがけて逃げる。行き先の地図は保存しない（続きから遊ぶ時は、選び直す）
+const HIDE = new WeakMap();
+function hideout(e) {
+  const W = map.W, near = bfs(map, Math.floor(e.x / TILE), Math.floor(e.y / TILE)); let best = -1, bv = -1e9;
+  for (let k = 0; k < near.length; k++) if (near[k] >= 6 && map.flow[k] >= 0) { const v = map.flow[k] - near[k] + Math.min(near[k], 30) * 0.3; if (v > bv) { bv = v; best = k; } }
+  const h = { at: run.time, flow: best < 0 ? null : bfs(map, best % W, Math.floor(best / W)) }; HIDE.set(e, h); return h;
+}
+function flee(e, dt) {
+  const T = TRAITS.thief; e.state = 'idle'; e.loseT -= dt;
+  if (e.loseT <= 0) { e.hp = 0; play('fx_hunt', e.x, e.y + e.r * 0.9, { max: 0.7 }); burst(e.x, e.y, 16, '#4a4468', 160); toast(T.name + '　', T.color, `欠片を${e.loot}個持って逃げ切った`); sfx('deny'); return; }
+  let h = HIDE.get(e); if (!h || run.time - h.at > 3 || h.flow && h.flow[Math.floor(e.y / TILE) * map.W + Math.floor(e.x / TILE)] <= 1) h = hideout(e);
+  step(e, (h.flow && flowDir(e, h.flow)) ?? angTo(player, e), 205 * player.stats.mspd * T.spd * dt);
+}
+// ================= 連鎖 =================
+// time 秒のうちに次の敵を倒すと、連鎖が伸びる。手で出した技で倒すと2つ伸びる（自動に任せきりより得になるように）。step ごとに1段上がり、攻撃と足が速くなって、敵から出る欠片も増える
+// hold=敵を殴っている間は、少なくともこの秒数は切れない ／ hand=手で技を出してから、この秒のあいだに技で倒せば2つ ／ aspd・mspd・shard=1段ごとに増える割合
+const CHAIN = { time: 4, hold: 2, hand: 3, step: 6, max: 5, aspd: 0.03, mspd: 0.03, shard: 0.05 };
+const chainBoost = () => setOn('swarm', 3) ? SET.boost : 1; // 群れ喰い
+const chainTier = () => Math.min(setOn('swarm', 3) ? SET.tier : CHAIN.max, Math.floor(player.chainN / CHAIN.step));
+function chainUp(byHand) {
+  const p = player, was = chainTier(); p.chainN += byHand ? 2 : 1; p.chainT = CHAIN.time + (setOn('swarm', 2) ? SET.chain : 0); run.bestChain = Math.max(run.bestChain, p.chainN);
+  const now = chainTier(); if (now > was) { sfx('fire', null, 0.9 + Math.min(now, 6) * 0.12); burst(p.x, p.y - 10, 8 + now * 3, now >= 4 ? '#8fe3cf' : '#ffb054', 180 + now * 20); }
+}
+function chainTick(dt) { const p = player; if (p.chainN > 0 && (p.chainT -= dt) <= 0) p.chainN = p.chainT = 0; }
 // ================= 主（ボス） =================
 function inArena() {
   const a = map.arena; if (!a) return false;
@@ -2574,7 +2921,7 @@ function bossAim(e, v, t, wind) {
 }
 function bossSeq(e, list) { e.state = 'seq'; e.seqT = 0; e.seq = list.sort((p, q) => p.t - q.t); }
 function circleHazard(x, y, r, delay, dmg, onExpire) {
-  const h = { k: 'circle', x, y, r, t: 0, max: delay, dmg, onExpire };
+  const h = { k: 'circle', by: actor, x, y, r, t: 0, max: delay, dmg, onExpire };
   hazards.push(h);
   return h;
 }
@@ -2720,8 +3067,8 @@ function updateShots(dt) {
     if (s.life <= 0 || isWallP(s.x, s.y)) s.dead = true;
     else if (dist2(s, player) < (s.r + player.r - 3) ** 2) {
       s.dead = true;
-      const dealt = damagePlayer(s.dmg, s.x - s.vx, s.y - s.vy);
-      if (dealt < 0) { const v = Math.hypot(s.vx, s.vy) || 1; pshots.push({ x: s.x, y: s.y, vx: -s.vx / v * 520, vy: -s.vy / v * 520, r: 8, life: 0.9, mult: STYLES.片手剣.counter, boom: 40 }); } // はじいた弾は、撃った敵の方へ返る
+      actor = s.by || null; actKind = '弾'; const dealt = damagePlayer(s.dmg, s.x - s.vx, s.y - s.vy);
+      if (dealt < 0) { const v = Math.hypot(s.vx, s.vy) || 1; pshots.push({ x: s.x, y: s.y, vx: -s.vx / v * 520, vy: -s.vy / v * 520, r: 8, life: 0.9, mult: STYLES.片手剣.counter + giveBack(s.dmg), boom: 40 }); } // はじいた弾は、撃った敵の方へ返る
       if (s.chain && dealt > 0) player.chainPull = { source: s.chain, t: 0.25 };
     }
   }
@@ -2730,7 +3077,7 @@ function updateShots(dt) {
 function updateHazards(dt) {
   for (const h of hazards) {
     if (h.cancelled) continue;
-    h.t += dt;
+    h.t += dt; actor = h.by || null; actKind = h.k === 'waxPool' ? '蝋' : h.kind ?? '範囲';
     if (h.k === 'waxPool') {
       while (h.next <= Math.min(h.t, h.max) + 1e-9) {
         if (dist2(player, h) <= h.r ** 2) damagePlayer(h.dmg, undefined, undefined, 0); // 小さなダメージの無敵時間で、大技を防げないようにする
@@ -2767,7 +3114,7 @@ function updateDrops(dt) {
     if ((d.x - player.x) ** 2 + (d.y - player.y) ** 2 > 30 * 30 || d.t < 0.35) continue;
     if (d.potion) {
       if (player.hp >= player.maxHp) continue; // 満タンのときは残しておく
-      const h = player.maxHp * 0.3; player.hp = Math.min(player.maxHp, player.hp + h);
+      const h = player.maxHp * 0.3; player.hp = Math.min(player.maxHp, player.hp + h); if (run.log && run.log.open) run.log.fl[run.log.fl.length - 1][7]++;
       addText(player.x, player.y - 26, '+' + fmt(h), '#8be08b', 15); play('fx_heal', 0, 0, { follow: true, max: 0.6 }); d.dead = true; sfx('potion'); continue;
     }
     const it = d.item;
@@ -2790,7 +3137,7 @@ function updateFx(dt) {
 // ================= プレイヤーの更新 =================
 let onStairs = false, lastRevealT = -1;
 const lightMul = () => Math.max(0.45, (ROADS[map.road].dim || 1) * WICKS[player.wick].light);
-function lightRadius() { const m = lightMul(); return player.stats.light * (player.darkness > 0 ? clamp(m * 0.75, 0.4, 0.55) : m); }
+function lightRadius() { const m = lightMul(); return player.stats.light * (player.darkness > 0 ? clamp(m * 0.75, 0.4, 0.55) : m) * (1 - 0.25 * gloom()); }
 function revealAround() {
   const tx = Math.floor(player.x / TILE), ty = Math.floor(player.y / TILE), k = ((ty * map.W + tx) * 2 + Number(player.darkness > 0)) * 3 + player.wick;
   if (k === lastRevealT) return;
@@ -2808,10 +3155,10 @@ function updatePlayer(dt) {
   const mobility = p.paralysis > 0 ? 0.6 : 1;
   p.paralysis = Math.max(0, p.paralysis - dt);
   p.darkness = Math.max(0, p.darkness - dt);
-  p.iframes -= dt; p.hurtT -= dt; p.swingT -= dt; p.parryT -= dt; p.atkCd -= dt; p.poseT -= dt;
-  const rest = styleOf(p.eq.weapon).rest, was = p.restT; if (p.atkCd <= 0) p.restT += dt; // 次を振れるようになってから、振らずにいた時間
+  chainTick(dt); p.iframes -= dt; p.hurtT -= dt; p.swingT -= dt; p.parryT -= dt; p.atkCd -= dt; p.poseT -= dt;
+  const st = styleOf(p.eq.weapon), was = canBrace(p, st); p.restT += dt; p.braceT -= dt; p.echoT -= dt; // restT は、前に攻撃ボタンを押してからの時間
   const kind = p.eq.weapon && p.eq.weapon.kind; if (p.tipKind !== kind) { p.tipKind = kind; if (STYLES[kind]) { toast(`${kind}　`, '#ffe2b8', STYLES[kind].tip, 5000); if (p.pair) toast('合わせ技　', COMBOS[p.pair].color, comboName(kind, p.pair), 5000); } }
-  if (rest && was < rest && p.restT >= rest) fx.push({ k: 'glint', x: p.x + Math.cos(p.face) * 12, y: p.y - 16, t: 0, max: 0.25 }); // はじく構えができた合図
+  if (st.miss && !was && canBrace(p, st)) fx.push({ k: 'glint', x: p.x + Math.cos(p.face) * 12, y: p.y - 16, t: 0, max: 0.25 }); // はじく構えができた合図
   if (p.counter != null) { const a = p.counter; p.counter = null; riposte(a); }
   for (const k in p.cds) p.cds[k] = Math.max(0, p.cds[k] - dt);
   if (p.whirlT > 0) { p.whirlT -= dt; if (p.whirlT <= 0) { p.whirlT = 0; doWhirl(p.skills.whirl); } }
@@ -2826,7 +3173,7 @@ function updatePlayer(dt) {
     if (p.evo.dash == 1 && (!p.trailAt || dist2(p, p.trailAt) >= 24 ** 2)) { p.trailAt = { x: p.x, y: p.y }; hazards.push({ k: 'trail', x: p.x, y: p.y, r: 24, t: 0, max: 2.2, mult: 0.3 + 0.05 * p.skills.dash }); }
     for (const e of enemies) if (e.hp > 0 && e.state !== 'fade' && e.lastDash !== dashSeq && dist2(e, p) < (e.r + p.r + 12) ** 2) { e.lastDash = dashSeq; e.backT = run.time + 1; hitEnemy(e, p.dashMult, { kb: 220, ang: p.face }); }
   } else if (p.moving) {
-    const sp = 205 * s.mspd * lightShield() * (p.fastT > 0 ? 1.25 : 1) * mobility * Math.min(1, mag) * (p.swingT > 0 || p.chargeT > 0 ? styleOf(p.eq.weapon).slow : 1);
+    const sp = 205 * s.mspd * (1 + CHAIN.mspd * chainBoost() * chainTier()) * lightShield() * (p.fastT > 0 ? 1.25 : 1) * mobility * Math.min(1, mag) * (p.swingT > 0 || p.chargeT > 0 ? styleOf(p.eq.weapon).slow : 1);
     moveEnt(p, input.vx / mag * sp * dt, input.vy / mag * sp * dt);
     if (p.swingT <= 0) p.face = Math.atan2(input.vy, input.vx);
     const foot = Math.floor(p.walk / STEP); p.walk += dt * sp / 26;
@@ -2840,6 +3187,7 @@ function updatePlayer(dt) {
     pull.t -= dt;
     if (pull.t <= 0) p.chainPull = null;
   }
+  if (input.atk && !p.pressed) brace(); p.pressed = input.atk;
   if (!styleOf(p.eq.weapon).charge) { p.chargeT = 0; if (input.atk && p.atkCd <= 0) swing(); }
   else if (input.atk) { // 戦斧: 押しているあいだ、ためる
     const full = chargeTime(), was = p.chargeT;
@@ -2852,15 +3200,16 @@ function updatePlayer(dt) {
   if (map.boss && !bossAwake && inArena()) wakeBoss();
 }
 function update(dt) {
-  run.time += dt; if (run.time - run.savedAt > 10) { run.savedAt = run.time; writeLocal(); saveRun(false); }
+  run.time += dt; if (run.log) recTick(dt); if (run.time - run.savedAt > 10) { run.savedAt = run.time; writeLocal(); saveRun(false); }
   if (calm > 0) calm -= dt;
   if (hitstop > 0) { hitstop -= dt; dt *= 0.25; }
   updateFlow();
   updatePlayer(dt);
   if (state !== 'play') return;
-  updateEnemies(dt);
+  updateCandle(dt); updateTraits();
+  updateEnemies(dt); actor = null;
   updateShots(dt);
-  updateHazards(dt);
+  updateHazards(dt); actor = null;
   updateDrops(dt);
   updateFx(dt);
   enemies = enemies.filter(e => e.hp > 0);
@@ -2894,9 +3243,10 @@ const SHEETS = {
   fx_levelup: { n: 7, w: 96, h: 128, y: 114 }, fx_heal: { n: 6, w: 64, h: 80, y: 74 }, fx_dust: { n: 5, w: 32, h: 32, y: 26 }, fx_pull: { n: 5, w: 160, h: 160, r: 76 }, fx_parry: { n: 5, w: 96, h: 96 }, fx_shots: { n: 4, w: 32, h: 32 },
   fx_pillar: { n: 6, w: 128, h: 176, y: 142, r: 55 }, fx_arm: { n: 6, w: 128, h: 144, y: 110, r: 55 }, fx_warn: { n: 2, w: 192, h: 192, r: 88 }, fx_warn_line: { n: 1, w: 64, h: 64 }, fx_elite: { n: 4, w: 80, h: 40 }, fx_chain: { n: 1, w: 24, h: 16 },
   held: { n: 4, w: 64, h: 32, x: 12 }, fx_beam: { n: 4, w: 32, h: 112, y: 110 }, fx_mark: { n: 3, w: 96, h: 96, r: 38 }, fx_powder: { n: 6, w: 160, h: 160, r: 76 }, fx_shock: { n: 5, w: 160, h: 160, r: 76 },
-  fx_duo: { n: 7, w: 128, h: 128 }, fx_gale: { n: 6, w: 96, h: 128, y: 118 }, fx_ward: { n: 4, w: 192, h: 192, r: 88 }, fx_bigfire: { n: 4, w: 96, h: 64, x: 64, r: 20 }, fx_link: { n: 4, w: 32, h: 16 }, fx_arc: { n: 4, w: 32, h: 16 } };
+  fx_hunt: { n: 7, w: 128, h: 128, y: 112 }, fx_duo: { n: 7, w: 128, h: 128 }, fx_gale: { n: 6, w: 96, h: 128, y: 118 }, fx_ward: { n: 4, w: 192, h: 192, r: 88 }, fx_bigfire: { n: 4, w: 96, h: 64, x: 64, r: 20 }, fx_link: { n: 4, w: 32, h: 16 }, fx_arc: { n: 4, w: 32, h: 16 },
+  fx_trait: { n: 5, w: 32, h: 32 }, fx_lead: { n: 4, w: 24, h: 24 }, fx_rally: { n: 4, w: 208, h: 208, r: 100 }, fx_split: { n: 6, w: 96, h: 96 }, fx_mote: { n: 4, w: 16, h: 16 }, fx_loot: { n: 4, w: 32, h: 32 }, fx_mei: { n: 7, w: 96, h: 96, y: 80 }, fx_set: { n: 7, w: 128, h: 128 } };
 const RIM = { z3_shade: '#b088e0' }; // 床の色に近くて見えにくい敵は、細いふちどりを付ける
-const ART_NAMES = ['player', 'player_front', 'player_back', ...['player', 'player_front', 'player_back'].flatMap(k => [k + '_body', k + '_walk']), 'z1_slime', 'z1_bat', 'z1_ghoul', 'z1_caster', 'z1_brute', 'z1_beetle', 'boss1_golem', 'boss2_mother', 'z2_leech', 'z2_sentinel', 'z2_toad', 'z2_priest', 'z2_jelly', 'z2_statue', 'boss3_crab', 'z3_shade', 'z3_hound', 'z3_wax', 'boss4_archbishop', 'z3_prisoner', 'z3_moth', 'z3_obsidian', 'boss5_fallen', 'boss6_dark', ...['boss1_golem', 'boss2_mother', 'boss3_crab', 'boss4_archbishop', 'boss5_fallen', 'boss6_dark'].map(k => k + '_down'), ...Object.values(ITEM_ICON).map(n => 'icon_' + n), 'item_potion', 'item_chest', 'obj_stairs', 'obj_spring', 'obj_forge', 'obj_altar', 'tiles_z1', 'tiles_z2', 'tiles_z3', ...[1, 2, 3].flatMap(z => ['floor', 'wall', 'deco', 'prop'].map(k => `${k}_z${z}`)), 'bg_lighthouse',
+const ART_NAMES = ['player', 'player_front', 'player_back', ...['player', 'player_front', 'player_back'].flatMap(k => [k + '_body', k + '_walk']), 'z0_hunter', 'z1_slime', 'z1_bat', 'z1_ghoul', 'z1_caster', 'z1_brute', 'z1_beetle', 'boss1_golem', 'boss2_mother', 'z2_leech', 'z2_sentinel', 'z2_toad', 'z2_priest', 'z2_jelly', 'z2_statue', 'boss3_crab', 'z3_shade', 'z3_hound', 'z3_wax', 'boss4_archbishop', 'z3_prisoner', 'z3_moth', 'z3_obsidian', 'boss5_fallen', 'boss6_dark', ...['boss1_golem', 'boss2_mother', 'boss3_crab', 'boss4_archbishop', 'boss5_fallen', 'boss6_dark'].map(k => k + '_down'), ...Object.values(ITEM_ICON).map(n => 'icon_' + n), ...Object.values(SPECIALS).filter(v => v.icon).map(v => 'icon_' + v.icon), ...SET_KEYS.flatMap(k => [`icon_set_${k}_armor`, `icon_set_${k}_charm`]), 'item_potion', 'item_chest', 'obj_stairs', 'obj_spring', 'obj_forge', 'obj_altar', 'tiles_z1', 'tiles_z2', 'tiles_z3', ...[1, 2, 3].flatMap(z => ['floor', 'wall', 'deco', 'prop'].map(k => `${k}_z${z}`)), 'bg_lighthouse',
   ...[...Object.keys(SKILLS), 'attack'].map(n => 'icon_skill_' + n),
   ...Object.keys(DUOS).map(duoArt), ...['atk', 'hp', 'aspd', 'mspd', 'crit', 'leech', 'def', 'reach'].map(n => 'icon_stat_' + n),
   ...['hp', 'atk', 'def', 'light', 'luck', 'start', 'shard', 'revive'].map(n => 'icon_up_' + n), ...Object.keys(SHEETS), 'obj_stairs2', 'bg_sky', 'bg_waves', 'bg_tower', 'bg_beam', 'scene_down', 'ui_mapmarks'];
@@ -2911,8 +3261,8 @@ function loadArt(k, src = `art/${k}.png`) {
 }
 for (const k of ART_NAMES) loadArt(k);
 // 画面の部品の絵。1つでも読めなければ html.ui を外して、線と色だけの見た目に戻す（読めるまでの間も html.ui のまま待つ）
-const UI_ART = ['ui_logo', 'ui_round_big', 'ui_round', 'ui_map', 'ui_candle3', 'ui_marks', 'ui_lamp', 'ui_banner', 'ui_result', 'ui_metal', 'ui_props', 'ui_duo_ring', 'ui_duo_frame', 'ui_auto',
-  ...['wood', 'paper', 'bar', 'boss', 'plate', 'ground1', 'book', 'spine', 'bag', 'card1', 'card2', 'card3', 'btn1', 'btn2', 'btn3', 'btn4', 'btn5', 'btn6', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'fill1', 'fill2', 'fill3', 'skill1', 'skill2'].map(n => 'ui/' + n)];
+const UI_ART = ['ui_logo', 'ui_round_big', 'ui_round', 'ui_map', 'ui_candle3', 'ui_marks', 'ui_lamp', 'ui_banner', 'ui_result', 'ui_metal', 'ui_props', 'ui_duo_ring', 'ui_duo_frame', 'ui_auto', 'ui_flame', 'ui_chain', 'ui_mei', 'ui_set',
+  ...['wood', 'paper', 'bar', 'boss', 'plate', 'ground1', 'book', 'spine', 'bag', 'card1', 'card2', 'card3', 'btn1', 'btn2', 'btn3', 'btn4', 'btn5', 'btn6', 'slot1', 'slot2', 'slot3', 'slot4', 'slot5', 'slot6', 'fill1', 'fill2', 'fill3', 'wax', 'skill1', 'skill2'].map(n => 'ui/' + n)];
 const UI_IMG = UI_ART.map(k => { const im = new Image(); im.onerror = () => document.documentElement.classList.remove('ui'); im.src = `art/${k}.png`; return im; });
 // 画面の部品に入れる絵。読めていなければ null（文字だけで出す）
 function artImg(k) {
@@ -2927,6 +3277,10 @@ function drawArt(im, n, x, y, flip, scale = 1) {
   ctx.drawImage(im, n * S, 0, S, S, -S / 2, 2 - S, S, S);
   ctx.restore();
 }
+// 作り置きの canvas を、画像に焼き直して置きかえる。canvas から写すと、画像から写すより1回ごとにずっと重いため（2027-01-01 に測って、弾96発で8倍の差）。焼けるまでと、焼けない所（ファイルを直接開いた時）では、canvas のまま使う
+function bake(store, id, c) {
+  try { c.toBlob(b => { if (!b) return; const f = new FileReader(); f.onload = () => { const im = new Image(); im.onload = () => { im.H = c.H; store.set(id, im); c.width = c.height = 0; }; im.src = f.result; }; f.readAsDataURL(b); }); } catch (e) { /* 読み取れない絵は、そのまま使う */ }
+}
 // 白と灰で描いた効果の絵に、色をかけた物。色ごとに1枚だけ作って使い回す
 const TINTED = new Map();
 function tinted(k, color) {
@@ -2934,20 +3288,34 @@ function tinted(k, color) {
   c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d');
   g.drawImage(im, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
   g.globalCompositeOperation = 'screen'; g.globalAlpha = 0.4; g.drawImage(im, 0, 0); g.globalAlpha = 1; // 明るい芯は、白に近いまま残す
-  g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0); TINTED.set(id, c); return c;
+  g.globalCompositeOperation = 'destination-in'; g.drawImage(im, 0, 0); TINTED.set(id, c); bake(TINTED, id, c); return c;
 }
 // 効果の絵を1コマ描く。回したり大きさを変えたりする物は、いったん等倍の下絵に描いてから写し、粒の大きさと向きをほかの絵とそろえる。絵が無ければ false
 // n: コマ ／ row: 行 ／ a: 向き ／ s: 大きさ ／ fx・fy: 左右・上下の反転 ／ color: 白灰の絵にかける色 ／ alpha: 濃さ
+// 下絵は、写すたびに中身が丸ごと複製されるので、1コマに何十回も使うと重い（特に iPhone。巨蟹の鐘の弾96発で固まりかけた）。大きさだけを変える小さい絵は、scaled で先に全コマ描いておいた物から写す
+const SCALED = new Map();
+function scaled(k, s, color) {
+  const id = `${k}|${s}|${color || ''}`; let c = SCALED.get(id); if (c !== undefined) return c;
+  const im = tinted(k, color), d = SHEETS[k], ax = d.x ?? d.w / 2, ay = d.y ?? d.h / 2, H = Math.ceil(Math.hypot(Math.max(ax, d.w - ax), Math.max(ay, d.h - ay)) * s) + 1, S = H * 2, rows = Math.floor(im.height / d.h);
+  if (S > 96 || SCALED.size >= 32) return null; // 大きい絵や、大きさが次々に変わる絵は、ためこまない
+  c = document.createElement('canvas'); c.width = d.n * S; c.height = rows * S; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  for (let r = 0; r < rows; r++) for (let n = 0; n < d.n; n++) { g.setTransform(s, 0, 0, s, n * S + H, r * S + H); g.drawImage(im, n * d.w, r * d.h, d.w, d.h, -ax, -ay, d.w, d.h); }
+  c.H = H; SCALED.set(id, c); bake(SCALED, id, c); return c;
+}
 const scratch = document.createElement('canvas'), sctx = scratch.getContext('2d'); scratch.width = scratch.height = 320;
+// 回して描く小さい絵（火花・灯火弾など）は、同じ下絵を続けて使わないように、小さい下絵を順番に使う
+const PADS = [], PAD = 128; let padAt = 0;
+const nextPad = () => { const i = padAt++ % 48; return PADS[i] ??= (c => { c.width = c.height = PAD; return c.getContext('2d'); })(document.createElement('canvas')); };
 function stamp(k, n, x, y, { row = 0, a = 0, s = 1, fx: flipX, fy: flipY, color, alpha = 1 } = {}) {
-  const im = tinted(k, color), d = SHEETS[k]; if (!im) return false;
+  const im = tinted(k, color), d = SHEETS[k]; let pre; if (!im) return false;
   const ax = d.x ?? d.w / 2, ay = d.y ?? d.h / 2, sx = n * d.w, sy = row * d.h, old = ctx.globalAlpha; ctx.globalAlpha = old * alpha; ctx.imageSmoothingEnabled = false;
   if (!a && s === 1 && !flipX && !flipY) ctx.drawImage(im, sx, sy, d.w, d.h, Math.round(x) - ax, Math.round(y) - ay, d.w, d.h);
+  else if (!a && !flipX && !flipY && (pre = scaled(k, s, color))) ctx.drawImage(pre, n * pre.H * 2, row * pre.H * 2, pre.H * 2, pre.H * 2, Math.round(x) - pre.H, Math.round(y) - pre.H, pre.H * 2, pre.H * 2);
   else {
-    const H = Math.ceil(Math.hypot(Math.max(ax, d.w - ax), Math.max(ay, d.h - ay)) * s) + 1, S = H * 2, wipe = S + 2; if (scratch.width < wipe) scratch.width = scratch.height = wipe;
-    sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, wipe, wipe); // 写す広さより2点外まで消す。iPhone は、ふちの1点外も拾って写すので、前の効果が残っていると四角い線になって出る
-     sctx.imageSmoothingEnabled = false; sctx.translate(H, H); sctx.rotate(a); sctx.scale(flipX ? -s : s, flipY ? -s : s); sctx.drawImage(im, sx, sy, d.w, d.h, -ax, -ay, d.w, d.h);
-    ctx.drawImage(scratch, 0, 0, S, S, Math.round(x) - H, Math.round(y) - H, S, S);
+    const H = Math.ceil(Math.hypot(Math.max(ax, d.w - ax), Math.max(ay, d.h - ay)) * s) + 1, S = H * 2, wipe = S + 2, g = wipe <= PAD ? nextPad() : sctx; if (g === sctx && scratch.width < wipe) scratch.width = scratch.height = wipe;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, wipe, wipe); // 写す広さより2点外まで消す。iPhone は、ふちの1点外も拾って写すので、前の効果が残っていると四角い線になって出る
+    g.imageSmoothingEnabled = false; g.translate(H, H); g.rotate(a); g.scale(flipX ? -s : s, flipY ? -s : s); g.drawImage(im, sx, sy, d.w, d.h, -ax, -ay, d.w, d.h);
+    ctx.drawImage(g.canvas, 0, 0, S, S, Math.round(x) - H, Math.round(y) - H, S, S);
   }
   ctx.imageSmoothingEnabled = true; ctx.globalAlpha = old; return true;
 }
@@ -2967,9 +3335,9 @@ function impact(look, x, y, r, color) {
   play(v.art, x, y, { max: v.max, low: v.low, alpha: v.alpha, s, color: color ?? v.color }); return true;
 }
 // ---- 敵の絵。コマは 0待機 1・2移動 3構え 4攻撃 5被弾 6やられ ----
-const enemyArt = e => e.boss ? `boss${BOSSES.findIndex(b => b.key === e.type) + 1}_${e.type}` : `z${ETYPES[e.type].zone}_${e.type}`;
+const enemyArt = e => e.boss ? `boss${BOSSES.findIndex(b => b.key === e.type) + 1}_${e.type}` : `z${typeOf(e.type).zone}_${e.type}`;
 const ART_SCALE = { brute: 0.78 }; // 当たり判定に比べて幅が広い絵は、少し縮める
-const artScale = e => (e.boss ? 1 : e.r / ETYPES[e.type].r) * (ART_SCALE[e.type] ?? 1); // 精鋭は大きく描く
+const artScale = e => (e.boss ? 1 : e.r / typeOf(e.type).r) * (ART_SCALE[e.type] ?? 1); // 精鋭は大きく描く
 // 浮いている敵。hover: 地面からの高さ／ half: 体の高さの半分／ flap: 羽ばたきの速さ（0待機 1・2移動 のコマを、上・中・下・中の順に回す）
 // drift: 漂う速さ（0開く 2半分 1閉じる 2半分 の順に、傘をゆっくり開け閉めする）
 // landed: やられのコマが、枠の下の地面に落ちた姿で描いてある
@@ -2985,7 +3353,7 @@ function artFootY(e) {
 }
 // HPの棒を出す高さ（e.y から）。背の高い絵は頭の上に出す。BODY_H は枠の大きさごとの体の高さ
 const BODY_H = { 48: 28, 64: 44, 96: 70 };
-const BODY_TALL = { priest: 50, wax: 47, prisoner: 54, obsidian: 81, hound: 32 }; // 枠の大きさと合わない敵（司祭・蝋人形・囚人・甲冑は、頭より高く上げる香炉・腕・鎖・斧が棒に隠れない高さ。猟犬は背が低い）
+const BODY_TALL = { hunter: 112, priest: 50, wax: 47, prisoner: 54, obsidian: 81, hound: 32 }; // 枠の大きさと合わない敵（司祭・蝋人形・囚人・甲冑は、頭より高く上げる香炉・腕・鎖・斧が棒に隠れない高さ。猟犬は背が低い）
 function barTop(e) {
   const im = ART[enemyArt(e)], base = -e.r - 12, fly = FLYERS[e.type];
   if (!im) return base;
@@ -3016,6 +3384,7 @@ function obsidianFrame(e) {
 function enemyFrame(e) {
   if (e.type === 'statue') return statueFrame(e);
   if (e.type === 'obsidian') return obsidianFrame(e);
+  if (e.ghost) return e.state === 'wind' || e.state === 'cast' ? 3 : e.state === 'recover' ? 4 : e.hurtT > 0.12 ? 5 : e.stepT > 0 ? 1 + Math.floor(e.walk / 46) % 2 : 0; // 灯狩り: 斬られても、ほとんどひるまない
   if (e.fuse) return e.fuse.t < e.fuse.max * 0.45 ? 3 : 4; // 火薬虫: 膨らみ始め → 膨らみ最大
   if (e.state === 'stun') return 5; // 壁に当たって気絶している間
   if (e.state === 'fade') return 3; // 影法師: 煙になって消え、煙から現れて（構え）、斬る
@@ -3082,7 +3451,7 @@ function drawBossArt(e, k, t) {
   }
   if (e.flash > 0) { ctx.globalAlpha = 0.45 * thin; drawArt(ART_WHITE[k], n, e.x, footY, left, size); ctx.globalAlpha = 1; } // 体が大きいので、真っ白にはしない
 }
-const WIND_ARC = { windup: 0.8, leech: 0.8, statue: 1.2, shade: 0.7, hound: 0.8, wax: 0.9, obsidian: 0.8 }; // 襲ってくる向きを示す弧の幅（中心から片側、ラジアン）
+const WIND_ARC = { hunter: 1.15, windup: 0.8, leech: 0.8, statue: 1.2, shade: 0.7, hound: 0.8, wax: 0.9, obsidian: 0.8 }; // 襲ってくる向きを示す弧の幅（中心から片側、ラジアン）
 // 襲ってくる向きの爪の印。印1つは片側45度なので、それより広く薙ぐ敵は、左右に1つずつ並べて広さを見せる
 function drawClaws(e, half) {
   const off = half > 1 ? half - Math.PI / 4 : 0; let ok = false;
@@ -3388,13 +3757,13 @@ function drawDrops(t) {
       ctx.fillStyle = '#c9b9a8'; ctx.fillRect(d.x - 2.5, y - 13, 5, 6);
       continue;
     }
-    const r = rarityOf(d.item);
+    const r = d.item.special && SPECIALS[d.item.special].set ? { key: 'rare', color: SETS[SPECIALS[d.item.special].set].color } : d.item.special && SPECIALS[d.item.special].kind ? { key: 'rare', color: '#ffb86a' } : rarityOf(d.item); // 能力つきの武器は、遠くからでも分かるように光の柱を立てる
     if ((r.key === 'rare' || r.key === 'legend') && !stamp('fx_beam', loopAt('fx_beam', t, 9, Math.round(d.x)), d.x, d.y + 10, { color: r.color, alpha: 0.9 })) {
       const g = ctx.createLinearGradient(d.x, y - 90, d.x, y);
       g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, r.color + '88');
       ctx.fillStyle = g; ctx.fillRect(d.x - 3, y - 90, 6, 90);
     }
-    const icon = ART['icon_' + ITEM_ICON[d.item.kind]];
+    const icon = ART[iconOf(d.item)];
     if (icon) { // 珍しさの色の光を敷いて、その上に絵を置く
       const g = ctx.createRadialGradient(d.x, y, 2, d.x, y, 24); g.addColorStop(0, r.color + '77'); g.addColorStop(1, r.color + '00');
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(d.x, y, 24, 0, TAU); ctx.fill();
@@ -3726,10 +4095,33 @@ function drawTint(e, t) {
   ctx.save(); ctx.translate(e.x, y); ctx.scale(1, 0.5); const g = ctx.createRadialGradient(0, 0, R * 0.2, 0, 0, R); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, TAU); ctx.fill(); ctx.restore();
   if (dark) { ctx.fillStyle = '#b088e0'; for (let i = 0; i < 4; i++) { const k = (t * 0.0007 + i * 0.27 + e.wob * 0.01) % 1, x = e.x + Math.sin(i * 2.3 + k * 4) * e.r * 1.1; ctx.globalAlpha = (1 - k) * 0.8; ctx.fillRect(Math.round(x) - 2, Math.round(y - k * e.r * 2.4) - 2, 4, 4); } ctx.globalAlpha = 1; }
 }
+// 精鋭の個性: 頭の上の札と名前。灯盗みが欠片を奪ったら、背に袋を出し、逃げ切るまでの残りを棒で見せる
+function drawTraits(e, top, t) {
+  const L = traitsOf(e), y = e.y + top; ctx.font = `700 11px ${FONT_NUM}`; ctx.textAlign = 'center';
+  L.forEach((k, i) => { const x = e.x + (i - (L.length - 1) / 2) * 34; if (!stamp('fx_trait', TRAIT_KEYS.indexOf(k), x, y - 21)) { paintEllipse(x, y - 21, 9, 9, '#241a20'); paintEllipse(x, y - 21, 6, 6, TRAITS[k].color); } });
+  if (!e.loot) return;
+  const left = clamp(e.loseT / TRAITS.thief.time, 0, 1), x = e.x + (e.left ? e.r : -e.r) * 0.8, by = e.y - artLift(e) - e.r * 0.9; if (!stamp('fx_loot', loopAt('fx_loot', t, 8), x, by)) { paintEllipse(x, by, 8, 9, '#6b4a35'); paintEllipse(x, by - 6, 4, 4, '#ffb054'); }
+  ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(e.x - 20, y - 44, 40, 5); ctx.fillStyle = left < 0.35 && Math.floor(t / 120) % 2 ? '#ffffff' : TRAITS.thief.color; ctx.fillRect(e.x - 19, y - 43, 38 * left, 3);
+}
+// 群れの頭の輪。届く距離（TRAITS.chief.near）に合わせて、床に広げて描く
+function drawRally(t) {
+  const d = SHEETS.fx_rally, im = ART.fx_rally, k = TRAITS.chief.near / d.r;
+  for (const e of enemies) if (hasTrait(e, 'chief') && e.hp > 0 && e.aggro) {
+    ctx.save(); ctx.globalAlpha *= 0.55; ctx.imageSmoothingEnabled = false;
+    if (im) ctx.drawImage(im, loopAt('fx_rally', t, 5) * d.w, 0, d.w, d.h, Math.round(e.x) - d.w * k / 2, Math.round(e.y) - d.h * k / 2, d.w * k, d.h * k);
+    else { ctx.strokeStyle = '#ffb054'; ctx.lineWidth = 2; ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.arc(e.x, e.y, TRAITS.chief.near, 0, TAU); ctx.stroke(); }
+    ctx.restore();
+  }
+}
+// 灯守りの灯から蝋喰いの口へ、火の粒が吸われていく
+function drawMotes(t) {
+  const e = eating; if (!e || e.hp <= 0 || map.boss) return; const x0 = player.x, y0 = player.y - 16, x1 = e.x, y1 = e.y - artLift(e) - e.r * 0.6, a = Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2;
+  for (let i = 0; i < 7; i++) { const k = (t * 0.0011 + i / 7) % 1, w = Math.sin(k * 9 + i * 2.1) * 9 * Math.sin(k * Math.PI), x = x0 + (x1 - x0) * k + Math.cos(a) * w, y = y0 + (y1 - y0) * k + Math.sin(a) * w; if (!stamp('fx_mote', loopAt('fx_mote', t, 10, i), x, y, { alpha: Math.min(1, k * 5, (1 - k) * 5) })) paintEllipse(x, y, 4, 4, '#f0a0d8'); }
+}
 function drawEnemy(e, t) {
   const W = e.flash > 0 ? '#ffffff' : null, r = e.r, lift = artLift(e), top = e.boss ? 0 : barTop(e);
-  const fading = e.state === 'fade';
-  if (fading) { ctx.save(); ctx.globalAlpha *= clamp(e.st / 0.5, 0, 1); }
+  const fading = e.state === 'fade' || e.state === 'rise';
+  if (fading) { ctx.save(); ctx.globalAlpha *= e.state === 'rise' ? clamp(1 - e.st / 1.2, 0, 1) : clamp(e.st / 0.5, 0, 1); } // rise は、灯狩りが闇から現れる間
   shadow(e.x, e.y, r);
   if (e.wick === 0 || e.wick === 2) drawTint(e, t);
   if (e.elite && !stamp('fx_elite', loopAt('fx_elite', t, 9, Math.round(e.wob)), e.x, e.y + r * 0.7, { s: Math.max(1, r / 18) })) { ctx.strokeStyle = 'rgba(242,208,75,.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y - lift, r + 5, 0, TAU); ctx.stroke(); }
@@ -3740,6 +4132,11 @@ function drawEnemy(e, t) {
   else if (T === 'crab') drawCrab(e, t, W);
   else if (T === 'archbishop') drawArchbishop(e, t, W);
   else if (T === 'dark') drawDark(e, t, W);
+  else if (T === 'hunter') { // 絵が無い時の灯狩り: 黒い衣と、ろうそく消しの柄
+    ctx.fillStyle = W || '#14131f'; ctx.beginPath(); ctx.moveTo(e.x, e.y - r * 3.6); ctx.quadraticCurveTo(e.x + r * 1.3, e.y - r * 2, e.x + r, e.y + r * 0.9); ctx.lineTo(e.x - r, e.y + r * 0.9); ctx.quadraticCurveTo(e.x - r * 1.3, e.y - r * 2, e.x, e.y - r * 3.6); ctx.fill();
+    ctx.fillStyle = '#bfe0ff'; for (const q of [-5, 5]) { ctx.beginPath(); ctx.arc(e.x + q, e.y - r * 2.7, 2.4, 0, TAU); ctx.fill(); }
+    const q = e.state === 'wind' ? -2.2 : e.state === 'recover' ? 0.3 : -1.3, hx = e.x + Math.cos(q) * r * 4, hy = e.y - r * 1.4 + Math.sin(q) * r * 4; ctx.strokeStyle = W || '#5b5a70'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(hx, hy); ctx.stroke(); ctx.fillStyle = W || '#3a3950'; ctx.beginPath(); ctx.arc(hx, hy, 11, 0, TAU); ctx.fill();
+  }
   else if (T === 'slime') {
     const w = Math.sin(e.wob * 1.5) * 0.09;
     ctx.fillStyle = W || '#6f7a52'; ctx.beginPath(); ctx.ellipse(e.x, e.y + r * 0.1, r * (1 + w), r * (0.82 - w), 0, 0, TAU); ctx.fill();
@@ -3811,12 +4208,14 @@ function drawEnemy(e, t) {
     ctx.strokeStyle = '#c9b9e0'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(e.x + Math.cos(e.ang) * r * 0.6, e.y + Math.sin(e.ang) * r * 0.6); ctx.lineTo(e.x + Math.cos(e.ang) * (r + 34), e.y + Math.sin(e.ang) * (r + 34)); ctx.stroke();
     eyes(e, '#ff4d4d', 0.35, 0.7, 2.4);
   }
-  if (!e.boss && e.hp < e.maxHp) {
+  if (!e.boss && !e.ghost && e.hp < e.maxHp) {
     const w = Math.max(26, r * 2);
     ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(e.x - w / 2, e.y + top, w, 4);
     ctx.fillStyle = e.elite ? '#f2d04b' : '#e5484d'; ctx.fillRect(e.x - w / 2, e.y + top, w * Math.max(0, e.hp / e.maxHp), 4);
   }
-  if (e.elite) { ctx.font = `700 11px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillStyle = '#f2d04b'; ctx.fillText(e.name, e.x, e.y + top - 5); }
+  if (e.trait) drawTraits(e, top, t);
+  else if (e.elite) { ctx.font = `700 11px ${FONT_NUM}`; ctx.textAlign = 'center'; ctx.fillStyle = '#f2d04b'; ctx.fillText(e.name, e.x, e.y + top - 5); }
+  if (e.led > run.time) { const y = e.y + top - (e.trait ? 0 : 12), x = e.x + (e.trait ? Math.max(26, r * 2) / 2 + 12 : 0); if (!stamp('fx_lead', loopAt('fx_lead', t, 8, Math.round(e.wob)), x, y)) paintShape([[x - 6, y + 3], [x, y - 4], [x + 6, y + 3], [x, y]], '#ffb054'); } // 群れの頭に率いられている
   if (fading) ctx.restore();
 }
 // 今の姿に合うコマを選ぶ。向きは近いほう（横・正面・背面）を使い、左は横向きを反転する
@@ -3885,6 +4284,7 @@ function drawDuos(t) {
 // 灯守りのまわりに出る物: 火の輪・灯の盾・血の誓い
 function drawAuras(t) {
   const p = player; if (p.hp <= 0) return;
+  if (p.parryT > 0) stamp('fx_slash', 2, p.x, p.y - 6, { a: p.swingA, s: 0.55, color: '#fff3c8', alpha: 0.9 }); // はじく構え
   if (p.vowT > 0 && !stamp('fx_vow', loopAt('fx_vow', t, 10), p.x, p.y + p.r * 0.9, { alpha: Math.min(1, p.vowT * 2) })) { ctx.globalAlpha = Math.min(0.8, p.vowT); ctx.strokeStyle = '#e5484d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.r + 7 + Math.sin(t * 0.012) * 2, 0, TAU); ctx.stroke(); for (let i = 0; i < 5; i++) { const q = (t * 0.0012 + i / 5) % 1; ctx.globalAlpha = 1 - q; ctx.fillStyle = '#ff6b6b'; ctx.fillRect(p.x - 14 + i * 7, p.y + 10 - q * 38, 3, 3); } }
   if (p.shieldT > 0 && !stamp('fx_shield', loopAt('fx_shield', t, 8), p.x, p.y - 8, { alpha: Math.min(1, p.shieldT * 2) * (0.5 + 0.5 * p.shieldHp / p.shieldMax) })) { const k = p.shieldHp / p.shieldMax; ctx.globalAlpha = Math.min(1, p.shieldT * 2) * (0.35 + 0.4 * k); ctx.strokeStyle = '#8fe3cf'; ctx.lineWidth = 2 + 3 * k; ctx.beginPath(); ctx.arc(p.x, p.y - 6, 27, 0, TAU); ctx.stroke(); ctx.globalAlpha *= 0.3; ctx.fillStyle = '#8fe3cf'; ctx.fill(); }
   if (p.orb && ART.fx_orb) orbSpots(p.orb).forEach((s, i) => stamp('fx_orb', loopAt('fx_orb', t, 12, i), s.x, s.y, { alpha: Math.min(1, (p.orb.max - p.orb.t) * 2) }));
@@ -4073,6 +4473,11 @@ function drawLight(t) {
   w.addColorStop(0, 'rgba(255,150,60,0.10)'); w.addColorStop(1, 'rgba(255,150,60,0)');
   ctx.fillStyle = w; ctx.fillRect(px - R, py - R, R * 2, R * 2); drawLamps(t);
   ctx.globalCompositeOperation = 'source-over';
+  const g0 = gloom(); if (g0 > 0) { // ろうそくが短くなると、画面の端から闇が寄せてくる
+    const v = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.3, VW / 2, VH / 2, Math.max(VW, VH) * 0.62);
+    v.addColorStop(0, 'rgba(4,5,14,0)'); v.addColorStop(1, `rgba(4,5,14,${g0 * (0.7 + 0.12 * Math.sin(t * 0.005))})`);
+    ctx.fillStyle = v; ctx.fillRect(0, 0, VW, VH);
+  }
   if (player.hp < player.maxHp * 0.3) {
     const v = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.35, VW / 2, VH / 2, Math.max(VW, VH) * 0.75);
     v.addColorStop(0, 'rgba(120,10,20,0)'); v.addColorStop(1, `rgba(120,10,20,${0.35 + 0.15 * Math.sin(t * 0.008)})`);
@@ -4100,9 +4505,9 @@ function render(t, dt) {
   const sx = shake > 0.4 ? rnd(-shake, shake) : 0, sy = shake > 0.4 ? rnd(-shake, shake) : 0;
   const world = () => { ctx.translate(VW / 2 + sx, VH / 2 + sy); ctx.scale(ZOOM, ZOOM); ctx.translate(-camX, -camY); };
   ctx.save(); world();
-  drawTiles(); drawStairs(t); drawSpot(t); drawChests(); drawHazards(t); drawCorpses(); drawSheets(true); drawDrops(t); drawBacks(); drawCharge(t);
+  drawTiles(); drawStairs(t); drawSpot(t); drawChests(); drawHazards(t); drawCorpses(); drawSheets(true); drawRally(t); drawDrops(t); drawBacks(); drawCharge(t);
   for (const e of [...enemies].sort((a, b) => a.y - b.y)) if (e.hp > 0) drawEnemy(e, t); // 下にいる敵ほど手前に描く
-  drawFires(t); drawStuns(t); drawFx(); drawSheets('mid'); drawDuos(t); drawPlayer(t); drawAuras(t); drawShots(); drawSlashes(); drawSheets();
+  drawFires(t); drawStuns(t); drawFx(); drawSheets('mid'); drawDuos(t); drawMotes(t); drawPlayer(t); drawAuras(t); drawShots(); drawSlashes(); drawSheets();
   ctx.restore();
   drawLight(t);
   ctx.save(); world(); drawTexts(); ctx.restore();
@@ -4133,7 +4538,8 @@ function drawMini(dt) {
   for (const c of map.chests) if (!c.open && seen(c)) mark(c.x, c.y, 2, '#f2d04b', 4);
   if (map.spot && seen(map.spot)) mark(map.spot.x, map.spot.y, { spring: 3, forge: 4, altar: 5 }[map.spot.k], SPOT_COLOR[map.spot.k], 6);
   if (map.stairs && seen(map.stairs)) mark(map.stairs.x, map.stairs.y, 1, '#ffb054', 6);
-  if (bossRef && bossAwake && bossRef.hp > 0) mark(bossRef.x, bossRef.y, 6, '#c34fd0', 6);
+  for (const e of enemies) if (e.loot && e.hp > 0) dot(e.x, e.y, TRAITS.thief.color, 5); // 欠片を奪って逃げている灯盗み
+  const foe = bossAwake ? bossRef : hunter(); if (foe && foe.hp > 0) mark(foe.x, foe.y, 6, '#c34fd0', 6);
   mark(player.x, player.y, 0, '#ffffff', 4);
 }
 </script>
@@ -4267,10 +4673,15 @@ function updateHud(force) {
   setW($('xpBar').firstElementChild, 'xpw', clamp(p.xp / p.xpNext, 0, 1));
   setTxt($('lvLabel'), 'lv', 'Lv ' + p.lv);
   setTxt($('floorLabel').firstChild, 'fl', `地下 ${run.floor}階`);
-  setTxt($('killLabel'), 'kl', map.boss ? '主の間' : `残り ${enemies.length}体`);
+  setTxt($('killLabel'), 'kl', map.boss ? '主の間' : `残り ${enemies.filter(e => !e.stray).length}体`);
   setTxt($('runShards').lastElementChild, 'sh', fmt(run.shards));
   if (hudCache.wick !== p.wick) { hudCache.wick = p.wick; $('btnWick').firstElementChild.style.setProperty('--m', p.wick); $('btnWick').setAttribute('aria-label', '灯の明るさ：' + WICKS[p.wick].name); }
-  if (bossRef && bossAwake && bossRef.hp > 0) setW($('bossBar').firstElementChild, 'bw', clamp(bossRef.hp / bossRef.maxHp, 0, 1));
+  const foe = bossAwake ? bossRef : hunter(); if (foe && foe.hp > 0) setW($('bossBar').firstElementChild, 'bw', clamp(foe.hp / foe.maxHp, 0, 1));
+  const cn = p.chainN, ckey = cn < 2 ? 0 : cn + Math.ceil(p.chainT * 10) / 100;
+  if (hudCache.chain !== ckey) { hudCache.chain = ckey; const c = $('chain'); c.classList.toggle('hidden', cn < 2); c.style.setProperty('--p', clamp(p.chainT / CHAIN.time, 0, 1).toFixed(2));
+    if (hudCache.chainN !== cn) { hudCache.chainN = cn; const b = c.querySelector('b'); b.textContent = cn; c.style.setProperty('--t', Math.min(4, Math.max(0, chainTier() - 1))); c.classList.remove('pop'); void b.offsetWidth; c.classList.add('pop'); } }
+  const wax = map.boss ? null : run.candle.left, low = wax != null && wax <= CANDLE.low, eaten = !!eating && wax > 0, wkey = (wax == null ? '-' : low ? Math.ceil(wax * 5) : Math.ceil(wax * 2) + 'h') + (eaten ? 'e' : '');
+  if (hudCache.wax !== wkey) { hudCache.wax = wkey; const c = $('candle'); c.classList.toggle('hidden', wax == null); c.classList.toggle('low', low && wax > 0); c.classList.toggle('out', wax === 0); c.classList.toggle('eaten', eaten); c.style.setProperty('--w', wax == null ? 0 : (wax / CANDLE.max).toFixed(3)); $('waxNum').textContent = wax === 0 ? '尽きた' : low ? Math.ceil(wax) : ''; }
   if (hudCache.auto !== auto.on) { hudCache.auto = auto.on; for (const b of document.querySelectorAll('.autob')) b.setAttribute('aria-pressed', auto.on); }
   const lit = duoLit();
   syncSlots().forEach((k, i) => {
@@ -4317,6 +4728,7 @@ function toastItem(it, verb) {
   const better = cur && cur !== it && itemScore(it) > itemScore(cur);
   toast(`${verb}：`, r.color, it.name + (better ? ' ▲' : ''));
   sfx('get', null, 1 + RARITY.indexOf(r) * 0.06); // 珍しいほど高い音
+  const k = it.special; if (k && (SPECIALS[k].kind || SPECIALS[k].set) && !run.met.includes(k)) { const q = SETS[SPECIALS[k].set]; run.met += k + ' '; toast('◆ ', q ? q.color : '#ffb86a', q ? `セット「${q.name}」　2つで、${q.two}` : SPECIALS[k].text, 5000); } // 初めて拾った能力は、1回の挑戦で1度だけ説明する
 }
 let bannerTimer = 0;
 function showBanner(a, b, boss = false) {
@@ -4365,7 +4777,7 @@ let state = 'base', deadT = 0;
 function show(id, on) { $(id).classList.toggle('hidden', !on); }
 function startRun() {
   if (again) dropRun(again.run.id); lostRun = false;
-  newRun(); run.prevBest = meta.best; carried = null;
+  newRun(); run.prevBest = meta.best; carried = null; recStart();
   show('base', false); show('result', false); show('hud', true);
   state = 'play'; applyInputMode();
   startFloor(); sfx('stairs'); showFall();
@@ -4379,6 +4791,7 @@ $('btnGiveUp').addEventListener('click', () => show('giveUpConfirm', true));
 $('btnGiveUpYes').addEventListener('click', () => { show('pause', false); endRun('retreat'); });
 function die() { state = 'dead'; deadT = 1.1; sfx('die'); input.atkMouse = input.atkTouch = false; burst(player.x, player.y, 40, '#ffb054', 300); }
 function endRun(kind) {
+  if (run.log) { recCloseFloor(); recRun('end', kind); }
   state = 'result';
   const id = run.id; run.over = true; saveMeta(); dropRun(id); // 欠片と最深記録は writeLocal で記録に足す
   show('hud', false); applyInputMode();
@@ -4386,7 +4799,7 @@ function endRun(kind) {
   $('result').classList.toggle('win', kind !== 'dead');
   show('resRec', run.floor > (run.prevBest || 0) && run.floor > 1);
   const L = run.shardLog;
-  const rows = [['到達した階', `地下 ${run.floor}階`], ['レベル', 'Lv ' + player.lv], ['倒した敵', fmt(run.kills) + '体'], ['かかった時間', `${Math.floor(run.time / 60)}分${Math.floor(run.time % 60)}秒`], ['拾った装備', fmt(run.found) + '個'],
+  const rows = [['到達した階', `地下 ${run.floor}階`], ['レベル', 'Lv ' + player.lv], ['倒した敵', fmt(run.kills) + '体'], ['かかった時間', `${Math.floor(run.time / 60)}分${Math.floor(run.time % 60)}秒`], ['いちばん長い連鎖', fmt(run.bestChain)], ['拾った装備', fmt(run.found) + '個'],
     ['欠片：敵を倒した', fmt(L.kill)], ['欠片：階を下りた', fmt(L.floor)], ['欠片：主を倒した', fmt(L.boss)], ['欠片：装備を分解', fmt(L.scrap)]];
   if (L.home) rows.push(['欠片：階段から帰った', `+${fmt(L.home)}`]);
   const box = $('resList'); box.textContent = '';
@@ -4396,6 +4809,9 @@ function endRun(kind) {
   box.append(t1, t2);
   for (const id of SCREENS) show(id, id === 'result');
 }
+$('btnRecYes').addEventListener('click', () => recChoose(true));
+$('btnRecNo').addEventListener('click', () => recChoose(false));
+$('btnRec').addEventListener('click', () => recChoose(!rec.ok));
 $('btnResBack').addEventListener('click', () => { show('result', false); state = 'base'; map = null; renderBase(); show('base', true); applyInputMode(); });
 // 途中の挑戦があるときは、押し間違いで消えないように、3秒以内に2回押したときだけ新しく潜る
 let newUntil = 0;
@@ -4408,11 +4824,11 @@ function renderAgain() {
   const p = s.player, w = p.eq.weapon, kind = kindOf(w), t = Math.floor(s.run.time / 60); $('againText').textContent = `途中の挑戦　地下 ${s.run.floor}階・Lv ${p.lv}・${kind}${p.pair && COMBOS[p.pair] ? '「' + comboName(kind, p.pair) + '」' : ''}・${t}分`;
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { openPause(); suspend(); }
+  if (document.hidden) { recLeave(); openPause(); suspend(); }
   else if (state === 'base') { syncMeta(); renderBase(); pullRun(); } // 別の端末で進んだ分を取り込む
   else pullRun();
 });
-window.addEventListener('pagehide', () => suspend());
+window.addEventListener('pagehide', () => { recLeave(); suspend(); });
 
 // ================= 灯台（拠点） =================
 // 読めた絵を、画面の部品に差し込む（スキルのボタン・灯台の強化・灯台の背景）
@@ -4525,7 +4941,7 @@ function buildCards() {
   });
 }
 function chooseCard(i) {
-  const o = cardOpts[i]; if (!o || state !== 'levelup') return;
+  const o = cardOpts[i]; if (!o || state !== 'levelup') return; if (run.log) run.log.cd.push(o.type === 'stat' ? o.c.key : o.type === 'evo' ? `${o.k}◆${o.n}` : o.type === 'duo' ? '重' + o.k : '技' + o.k);
   if (o.type === 'skill') { player.skills[o.k]++; syncSlots(); if (!auto.told) { auto.told = true; keepAuto(); toast('技の自動　', '#ffb054', input.mode === 'touch' ? '右下の矢印のボタンで、待ち時間が終わった技を自動で出せる' : 'T で、待ち時間が終わった技を自動で出せる', 7000); } } else if (o.type === 'evo') player.evo[o.k] = o.n; else if (o.type === 'duo') { player.duo = o.k; toast(`重ね技「${DUOS[o.k].name}」　`, DUOS[o.k].color, `${duoNames(o.k).join('と')}を続けて使う。光ったボタンが合図`, 6000); } else o.c.apply(player);
   computeStats(); sfx('card');
   run.pendingLv--; if (run.gift) run.gift--;
@@ -4538,19 +4954,20 @@ let roadOpts = [];
 // 落ち着いた道を1本と、危ない道を2本。同じ道は続けて出さない。階段ごとに1回だけ決めるので、開き直しても変わらない
 function rollRoads() {
   const last = map.road, wild = shuffle(Object.keys(ROADS).filter(k => !ROADS[k].calm && k !== last && !(ROADS[k].rare && Math.random() < 0.5)));
-  return [last !== 'rest' && Math.random() < 0.4 ? 'rest' : 'plain', wild[0], wild[1]];
+  if (setOn('blood', 3) && wild.includes('altar')) wild.unshift('altar');
+  return [last !== 'rest' && Math.random() < 0.4 ? 'rest' : 'plain', wild[0], wild.find(k => k !== wild[0])];
 }
-// 札を並べて1つ選ぶ画面。札は { k: 小さい見出し, n: 名前, icon, d: 説明, gain: 得なこと（配列なら、1つずつ途中で折り返さずに並べる）, risk: 難しいこと, act: 選んだときにすること }
-function openPick(title, sub, back, cards) {
+// 札を並べて1つ選ぶ画面。札は { k: 小さい見出し, n: 名前, icon, d: 説明, gain: 得なこと（配列なら、1つずつ途中で折り返さずに並べる）, risk: 難しいこと, mark: risk の前に付ける1文字, act: 選んだときにすること }。many は、札を小さめに並べる
+function openPick(title, sub, back, cards, many = cards.length > 3) {
   state = 'road'; input.atkMouse = input.atkTouch = false; roadOpts = cards; cardsAt = performance.now();
   $('rdTitle').textContent = title; $('rdSub').textContent = sub; $('btnRoadBack').textContent = input.mode === 'touch' ? back : back + '（Esc）';
-  const box = $('roads'); box.textContent = ''; box.classList.toggle('many', cards.length > 3); box.classList.remove('wait'); void box.offsetWidth; box.classList.add('wait');
+  const box = $('roads'); box.textContent = ''; box.classList.toggle('many', many); box.classList.remove('wait'); void box.offsetWidth; box.classList.add('wait');
   cards.forEach((o, i) => {
     const el = (tag, cls, text) => { const e = document.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
     const b = el('button', 'card' + (o.skill ? ' skill' : '')), head = el('div', 'chead'), words = document.createElement('div'); b.type = 'button';
     words.append(el('div', 'k', o.k), el('div', 'n', o.n)); if (o.icon) head.append(o.icon); head.append(words); b.append(head);
     if (o.d) b.append(el('div', 'd', o.d));
-    for (const [cls, mark] of [['gain', '得'], ['risk', '難']]) if (o[cls]) { const d = el('div', cls), s = el('span', ''); for (const t of [o[cls]].flat()) s.append(Array.isArray(o[cls]) ? el('i', '', t) : t); d.append(el('b', '', mark), s); b.append(d); }
+    for (const [cls, mark] of [['gain', '得'], ['risk', o.mark || '難']]) if (o[cls]) { const d = el('div', cls), s = el('span', ''); for (const t of [o[cls]].flat()) s.append(Array.isArray(o[cls]) ? el('i', '', t) : t); d.append(el('b', '', mark), s); b.append(d); }
     if (input.mode !== 'touch') b.append(el('div', 'hot', `${i + 1} キーで選ぶ`));
     b.addEventListener('click', () => chooseRoad(i)); box.append(b);
   });
@@ -4595,11 +5012,16 @@ let bagSel = null;
 function openBag() { if (state !== 'play') return; state = 'bag'; bagSel = null; input.atkMouse = input.atkTouch = false; renderBag(); show('bag', true); }
 function closeBag() { if (state !== 'bag') return; show('bag', false); state = 'play'; }
 $('btnBagClose').addEventListener('click', closeBag);
+// まとめて分解しても残す物か。能力つきとセットの1つは、同じ物（同じ能力・同じ組の同じ枠）のうちいちばん良い1つだけ残す。武器は、今と同じ種類を先に選ぶ。性能が今の装備の半分より低いセットは、もう使わないので残さない
+function keepMark(it) {
+  const cur = player.eq[it.slot], rank = v => itemScore(v) + (v.slot === 'weapon' && cur && v.kind === cur.kind ? 1e6 : 0) + v.id * 1e-6;
+  return !allGear().some(v => v !== it && v.special === it.special && v.slot === it.slot && rank(v) > rank(it)) && !(SPECIALS[it.special].set && itemScore(it) < itemScore(cur) * 0.5);
+}
 $('btnScrapAll').addEventListener('click', () => {
   let n = 0, got = 0;
   for (let i = player.bag.length - 1; i >= 0; i--) {
     const it = player.bag[i];
-    if (it.rarity === 'legend') continue;
+    if (it.rarity === 'legend' || it.special && keepMark(it)) continue;
     if (itemScore(it) <= itemScore(player.eq[it.slot])) { got += scrapValue(it); player.bag.splice(i, 1); n++; }
   }
   run.shards += got; run.shardLog.scrap += got; bagSel = null; renderBag(); sfx(n ? 'scrap' : 'deny');
@@ -4607,9 +5029,10 @@ $('btnScrapAll').addEventListener('click', () => {
 });
 function scrapValue(it) { return Math.round(rarityOf(it).scrap * (1 + it.ilvl * 0.1) * (1 + player.stats.shard)); }
 function itemButtonName(el, it) { el.textContent = it ? it.name : '（なし）'; el.style.color = it ? rarityOf(it).color : '#9d93a3'; }
+const iconOf = it => { const q = it.special && SPECIALS[it.special], k = q && (q.set && it.slot !== 'weapon' ? `set_${q.set}_${it.slot}` : q.icon); return 'icon_' + (k && ART['icon_' + k] ? k : ITEM_ICON[it.kind]); }; // 武器の能力には、専用の絵がある
 // 装備の絵。読み込めていなければ、種類の文字（剣・鎧・環）で出す
 function itemIcon(it) {
-  const im = artImg('icon_' + ITEM_ICON[it.kind]); if (im) return im;
+  const im = artImg(iconOf(it)); if (im) return im;
   const g = document.createElement('span'); g.className = 'gl'; g.textContent = SLOT_GLYPH[it.slot]; g.style.color = rarityOf(it).color; return g;
 }
 function renderBag() {
@@ -4621,9 +5044,11 @@ function renderBag() {
     const l = document.createElement('span'); l.className = 'sl'; l.textContent = SLOT_NAME[slot];
     const n = document.createElement('span'); n.className = 'nm'; itemButtonName(n, it);
     b.append(l); if (it) b.append(itemIcon(it)); b.append(n); if (p.forge[slot]) { const g = document.createElement('span'); g.className = 'fg'; g.textContent = '+' + p.forge[slot]; b.append(g); }
-    if (it) b.addEventListener('click', () => selectItem({ where: 'eq', slot }));
+    if (it) b.addEventListener('click', () => tapItem({ where: 'eq', slot }, bagSel && bagSel.where === 'eq' && bagSel.slot === slot));
     eqs.append(b);
   }
+  for (const k of SET_KEYS) { const n = p.stats.sets[k]; if (!n) continue; // そろえている組と、あと1つで何が起きるか
+    const d = document.createElement('div'), b = document.createElement('b'), i = document.createElement('i'); d.className = 'setline'; d.style.setProperty('--c', SETS[k].color); b.textContent = `${SETS[k].name} ${n}/3`; i.textContent = n > 1 ? `攻撃とHP+${pct(SET.power[n])}。${SETS[k].two}${n > 2 ? '。' + SETS[k].three : ''}` : ''; d.append(b, i, n < 3 ? `${n > 1 ? '　' : ''}あと1つで：${setText(k, n + 1)}` : ''); eqs.append(d); }
   const s = p.stats, rows = [['攻撃力', fmt(s.atk)], ['最大HP', fmt(p.maxHp)], ['防御力', fmt(s.def)], ['会心率', pct(s.crit)], ['会心ダメージ', pct(s.critDmg)],
     ['攻撃速度', pct(s.aspd)], ['移動速度', pct(s.mspd)], ['吸血', pct(s.leech)], ['待ち時間短縮', pct(s.cdr)], ['欠片獲得', '+' + pct(s.shard)]];
   const sl = $('statList'); sl.textContent = '';
@@ -4631,7 +5056,7 @@ function renderBag() {
   if (s.leech > 0) { const d = document.createElement('div'); d.style.gridColumn = '1 / -1'; d.textContent = `吸血の回復は、1秒に最大HPの${LEECH_CAP * 100}%まで`; sl.append(d); }
   const sk = syncSlots().filter(Boolean).map(k => `${SKILLS[k].name} Lv${p.skills[k]}${p.evo[k] ? '◆' + EVOLVE[k][p.evo[k] - 1].name : ''}`);
   if (sk.length) { const d = document.createElement('div'); d.className = 'sks'; d.style.gridColumn = '1 / -1'; d.textContent = `スキル：${sk.join('、')}`; sl.append(d); }
-  $('bagCount').textContent = `持ち物（${p.bag.length} / 15）`;
+  $('bagCount').textContent = `持ち物（${p.bag.length} / 15）　▲は今より強い`;
   const cells = $('cells'); cells.textContent = '';
   for (let i = 0; i < 15; i++) {
     const it = p.bag[i];
@@ -4639,9 +5064,9 @@ function renderBag() {
     if (it) {
       const color = rarityOf(it).color; c.style.borderColor = color; c.style.boxShadow = `inset 0 0 16px ${color}40`; // 珍しさは枠の色で見せる
       const lv = document.createElement('span'); lv.textContent = 'Lv' + it.ilvl;
-      c.append(itemIcon(it), lv);
+      c.append(itemIcon(it), lv); if (it.special) { const q = document.createElement('i'); q.className = 'mei'; const k = SPECIALS[it.special].set; if (k) { q.className = 'mei set'; q.style.setProperty('--n', SET_KEYS.indexOf(k)); } c.append(q); }
       if (itemScore(it) > itemScore(p.eq[it.slot])) { const a = document.createElement('span'); a.className = 'arw'; a.textContent = '▲'; c.append(a); }
-      c.addEventListener('click', () => selectItem({ where: 'bag', i }));
+      c.addEventListener('click', () => tapItem({ where: 'bag', i }, bagSel && bagSel.where === 'bag' && bagSel.i === i));
       c.setAttribute('aria-label', it.name);
     } else c.disabled = true;
     cells.append(c);
@@ -4678,8 +5103,21 @@ function renderAuto() {
   row(' all', auto.on, null, auto.on ? '入' : '切', auto.on ? '敵が近いと、待ち時間の終わった技が自動で出る' : '押すと、待ち時間の終わった技が自動で出るようになる', () => { auto.on = !auto.on; auto.told = true; });
   for (const k of held) { const on = !auto.off.includes(k); row('', on && auto.on, artImg('icon_skill_' + k), SKILLS[k].name, on ? '自動' : '手で出す', () => { auto.off = on ? [...auto.off, k] : auto.off.filter(v => v !== k); }); }
 }
-// 装備を選ぶ。画面が低くて詳しい表示が隠れるときは、見える所まで動かす
-function selectItem(sel) { bagSel = sel; renderBag(); $('detail').scrollIntoView({ block: 'nearest' }); }
+// 装備を選ぶ。スマホでは、選んだ物が説明の札に隠れないように、持ち物のほうを動かす
+function selectItem(sel) { bagSel = sel; renderBag(); }
+const tapItem = (sel, on) => selectItem(on ? null : sel); // 選んでいる物をもう一度押すと、説明を閉じる
+const TALL = matchMedia('(max-width:820px) and (min-height:501px)'), LOW = matchMedia('(max-height:500px)'); // 縦のスマホ・背の低い画面（上の CSS の区切りとそろえる）
+// 説明の置き場所を決める。スマホでは #bag の外に出して、画面に貼り付ける（#bag の中だと、持ち物と一緒に動いてしまう）
+function placeDetail() {
+  const d = $('detail'), bag = $('bag'), over = TALL.matches || LOW.matches, home = over ? bag : $('eqs'); if (home.nextElementSibling !== d) home.after(d);
+  d.classList.toggle('sheet', over); d.classList.toggle('side', LOW.matches); d.classList.toggle('none', !bagSel);
+  fadeDetail(); const h = TALL.matches && bagSel ? d.offsetHeight : 0; bag.style.paddingBottom = h ? h + 16 + 'px' : ''; if (!over || !bagSel) return;
+  const q = document.querySelector('#bag .sel'); if (!q) return; const r = q.getBoundingClientRect(), end = innerHeight - h - 10; // 選んだ物が見える所まで動かす
+  if (r.bottom > end) bag.scrollTop += r.bottom - end; else if (r.top < 10) bag.scrollTop -= 10 - r.top;
+}
+for (const m of [TALL, LOW]) m.addEventListener?.('change', () => { if (state === 'bag') renderBag(); });
+let moreOpen = false; // 「くわしい性能」を開いているか。1度開けば、ほかの物を選んでも開いたまま
+const fadeDetail = () => { const b = document.querySelector('#detail .dbody'); if (b) b.classList.toggle('long', b.scrollTop + b.clientHeight < b.scrollHeight - 4); }; // 下に続きがある間は、終わりをぼかして知らせる
 // 今の装備と付け替えたときに変わる能力を、[名前, 前, 後, 上がったか] で返す
 const STAT_ROWS = [['攻撃力', 'atk', fmt], ['最大HP', 'hp', fmt], ['防御力', 'def', fmt], ['会心率', 'crit', pct], ['会心ダメージ', 'critDmg', pct], ['攻撃速度', 'aspd', pct],
   ['攻撃範囲', 'range', pct], ['移動速度', 'mspd', pct], ['吸血', 'leech', pct], ['待ち時間短縮', 'cdr', pct], ['欠片獲得', 'shard', pct]];
@@ -4688,41 +5126,42 @@ function statChanges(it) {
   return STAT_ROWS.map(([name, k, show]) => [name, show(a[k]), show(b[k]), b[k] > a[k]]).filter(r => r[1] !== r[2]); // 表示が同じなら出さない
 }
 function renderDetail() {
-  const box = $('detail'); box.textContent = '';
+  const box = $('detail'), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }; box.textContent = '';
   const it = !bagSel ? null : bagSel.where === 'eq' ? player.eq[bagSel.slot] : player.bag[bagSel.i];
-  if (!it) { const d = document.createElement('div'); d.className = 'meta'; d.textContent = '持ち物を選ぶと詳しい性能が出ます。▲ は今の装備より強いもの。'; box.append(d); return; }
-  const r = rarityOf(it);
-  const n = document.createElement('div'); n.className = 'nm r-' + it.rarity; n.textContent = it.name; n.style.color = r.color;
-  const m = document.createElement('div'); m.className = 'meta'; m.textContent = `${r.name}・${SLOT_NAME[it.slot]}・Lv${it.ilvl}` + (bagSel.where === 'eq' ? '・装備中' : '');
-  const ul = document.createElement('ul');
-  for (const l of itemLines(it)) { const li = document.createElement('li'); li.textContent = l; ul.append(li); }
-  const cols = document.createElement('div'); cols.className = 'cols'; cols.append(ul); // 性能の右に、付け替えたときの差を並べる
-  const head = document.createElement('div'), words = document.createElement('div'); head.className = 'dhead'; words.append(n, m); head.append(itemIcon(it), words);
-  box.append(head, cols);
-  if (it.slot === 'weapon') { const w = document.createElement('div'); w.className = 'way'; w.textContent = `${styleOf(it).name}：${styleOf(it).text}`; box.append(w); if (player.pair) { const c = document.createElement('div'); c.className = 'way'; c.textContent = `合わせ技「${comboName(kindOf(it), player.pair)}」：${comboText(kindOf(it), player.pair)}`; box.append(c); } }
-  if (player.forge[it.slot]) { const w = document.createElement('div'); w.className = 'way'; w.textContent = `鍛冶 +${player.forge[it.slot]}：${SLOT_NAME[it.slot]}の性能 +${pct(FORGE_STEP * player.forge[it.slot])}（どの${SLOT_NAME[it.slot]}にも効く）`; box.append(w); }
-  if (it.special) { const sp = document.createElement('div'); sp.className = 'sp'; sp.textContent = '◆ ' + SPECIALS[it.special].text; box.append(sp); }
-  if (bagSel.where === 'bag') {
-    const cur = player.eq[it.slot], a = itemScore(it), b = itemScore(cur);
-    const cmp = document.createElement('div'); cmp.className = 'cmp ' + (a > b ? 'better' : 'worse');
-    cmp.textContent = !cur ? 'この枠は空いています' : a > b ? `今の${SLOT_NAME[it.slot]}（${cur.name}）より強い ▲` : `今の${SLOT_NAME[it.slot]}（${cur.name}）より弱い ▼`;
+  if (!it) { bagSel = null; box.append(el('div', 'meta', '装備か持ち物を選ぶと、性能が出ます。')); placeDetail(); return; }
+  const p = player, r = rarityOf(it), mine = bagSel.where === 'eq', cur = p.eq[it.slot], q = it.special && SPECIALS[it.special];
+  // 見出し
+  const head = el('div', 'dhead'), words = el('div'), n = el('div', 'nm r-' + it.rarity, it.name), x = el('button', 'btn dx', '×'); n.style.color = r.color; x.type = 'button'; x.setAttribute('aria-label', '説明を閉じる'); x.addEventListener('click', () => selectItem(null));
+  words.append(n, el('div', 'meta', `${r.name}・${SLOT_NAME[it.slot]}・Lv${it.ilvl}${mine ? '・装備中' : ''}`)); head.append(itemIcon(it), words, x);
+  // 中身: 今より強いか → 付け替えたときの差 → 能力やセット。元の性能や武器の説明は「くわしい性能」にたたんでおく
+  const body = el('div', 'dbody'), more = el('details', 'more'), ul = el('ul'); for (const l of itemLines(it)) ul.append(el('li', '', l));
+  if (!mine) {
+    const up = itemScore(it) > itemScore(cur), cmp = el('div', 'cmp ' + (up ? 'better' : 'worse'), !cur ? 'この枠は空いています' : `今の${SLOT_NAME[it.slot]}より${up ? '強い ▲' : '弱い ▼'}`), diff = el('div', 'diff');
+    if (cur && cur.special && cur.special !== it.special) cmp.textContent += SPECIALS[cur.special].set ? `　${SPECIALS[cur.special].text}が1つ減る` : `　「${SPECIALS[cur.special].pre.slice(0, -1)}」は効かなくなる`;
     if (cur && it.slot === 'weapon' && styleOf(it) !== styleOf(cur)) cmp.textContent += '　戦い方が変わる';
-    const acts = document.createElement('div'); acts.className = 'acts';
-    const eb = document.createElement('button'); eb.className = 'btn'; eb.textContent = '装備する';
+    for (const [name, from, to, better] of statChanges(it)) { const d = el('div'); d.append(el('span', '', name), el('span', better ? 'better' : 'worse', `${from} → ${to}`)); diff.append(d); }
+    body.append(cmp, diff);
+  } else body.append(ul);
+  if (q) { body.append(el('div', 'sp', '◆ ' + q.text + (q.set ? `　身に着けているのは${p.stats.sets[q.set] || 0}つ` : ''))); if (q.set) for (const k of [2, 3]) body.append(el('div', 'way', `${k}つ：${setText(q.set, k)}`)); }
+  more.append(el('summary', '', 'くわしい性能')); if (!mine) more.append(ul);
+  if (it.slot === 'weapon') { more.append(el('div', 'way', `${styleOf(it).name}：${styleOf(it).text}`)); if (p.pair) more.append(el('div', 'way', `合わせ技「${comboName(kindOf(it), p.pair)}」：${comboText(kindOf(it), p.pair)}`)); }
+  if (p.forge[it.slot]) more.append(el('div', 'way', `鍛冶 +${p.forge[it.slot]}：${SLOT_NAME[it.slot]}の性能 +${pct(FORGE_STEP * p.forge[it.slot])}（どの${SLOT_NAME[it.slot]}にも効く）`));
+  if (q && !q.set) more.append(el('div', 'way', `◆の能力は、血の祭壇でほかの${q.kind || SLOT_NAME[it.slot]}へ移せる`));
+  more.open = moreOpen; more.addEventListener('toggle', () => { if (!more.isConnected) return; moreOpen = more.open; placeDetail(); }); if (more.children.length > 1) body.append(more);
+  body.addEventListener('scroll', fadeDetail, { passive: true }); box.append(head, body);
+  if (!mine) {
+    const acts = el('div', 'acts'), eb = el('button', 'btn', '装備する'), sb = el('button', 'btn', `分解する（欠片 +${scrapValue(it)}）`);
     eb.addEventListener('click', () => { const i = bagSel.i, old = player.eq[it.slot]; player.eq[it.slot] = it; player.bag.splice(i, 1); if (old) player.bag.push(old); computeStats(); sfx('equip'); bagSel = null; renderBag(); });
-    const sb = document.createElement('button'); sb.className = 'btn'; sb.textContent = `分解する（欠片 +${scrapValue(it)}）`;
     sb.addEventListener('click', () => { const v = scrapValue(it); player.bag.splice(bagSel.i, 1); run.shards += v; run.shardLog.scrap += v; sfx('scrap'); bagSel = null; renderBag(); });
-    const diff = document.createElement('div'); diff.className = 'diff';
-    for (const [name, from, to, up] of statChanges(it)) {
-      const l = document.createElement('span'), v = document.createElement('span'); l.textContent = name; v.className = up ? 'better' : 'worse'; v.textContent = `${from} → ${to}`; diff.append(l, v);
-    }
-    cols.append(diff); acts.append(eb, sb); box.append(cmp, acts);
+    acts.append(eb, sb); box.append(acts);
   }
+  placeDetail();
 }
 
 // ================= メインループ =================
 let lastT = performance.now();
 function frame(now) {
+  if (run && run.log) recFrame(now - lastT);
   const dt = Math.min(0.033, Math.max(0, (now - lastT) / 1000)); lastT = now;
   try {
     readInput(); tickBgm();
@@ -4732,7 +5171,7 @@ function frame(now) {
     else if (state === 'dead') { deadT -= dt; updateFx(dt); if (deadT <= 0) endRun('dead'); }
     render(now, dt);
     if (map && player && state !== 'base' && state !== 'result') { updateHud(); drawMini(dt); }
-  } catch (err) { console.error(err); }
+  } catch (err) { console.error(err); recError(err && err.stack || err); }
   requestAnimationFrame(frame);
 }
 // data は、ページが新しくなる直前に渡しておいた挑戦（あれば、灯台をはさまずに続きへ戻る）
@@ -4744,7 +5183,7 @@ function boot(data) {
   if (local) settleRuns(local.open);
   again = readRun(); if (again) tellRun(again);
   for (const k in ART) artReady(k); // この行より先に読めていた絵の分
-  renderBase(); updateSyncNote(); applyInputMode();
+  renderBase(); updateSyncNote(); applyInputMode(); recBoot();
   if (document.fonts && document.fonts.load) for (const n of ['DotGothic16', 'Dela Gothic One']) document.fonts.load(`20px "${n}"`).catch(() => { });
   requestAnimationFrame(frame);
   try { const s = data && data.run ? JSON.parse(data.run) : null; if (s) resumeRun(again && again.run.id === s.run.id && again.run.rev > s.run.rev ? again : s); } catch (e) { /* 読めなければ、灯台の「続きから」に残っている */ }
