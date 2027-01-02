@@ -97,6 +97,7 @@ func make_quest(sim: Sim) -> Dictionary:
 			return r
 		var errors: PackedStringArray = [String(r["message"])]
 		if r["ok"]:
+			Prompts.join_steps(r["data"])
 			progress.emit("達成できる道があるか、歩いて確かめています")
 			# 最後の1回だけは、能力や動機とのつながりが弱くても、達成できるなら採用する
 			var checked: Dictionary = await run_async(func() -> Dictionary: return QuestChecker.check(sim, r["data"], k < tries - 1))

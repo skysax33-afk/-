@@ -118,41 +118,34 @@ static func _add_feedback(messages: Array, feedback: PackedStringArray) -> void:
 
 # ---- クエスト ------------------------------------------------------------
 
-## 候補がない種類の手順は、そもそも選べないようにする
+## 手順は opening（前の段取り）→ key_step（山場）→ closing（締め）に分けて書かせる。
+## key_step の候補は、主人公の能力が効き、目的にも合う対象だけにして、形式の段階で条件を守らせる。
 static func quest_schema(sim: Sim, survey: Dictionary) -> Dictionary:
-	var kinds: Array = []
-	var add := func(type: String, fields: Dictionary) -> void:
-		var props := {"type": {"type": "string", "enum": [type]}}
-		props.merge(fields)
-		props["text"] = _str(50)
-		kinds.append(_obj(props))
-	var items := _open_items(sim, survey)
-	if not survey["npcs"].is_empty():
-		add.call("talk", {"npc": _enum(survey["npcs"])})
-	if not items.is_empty():
-		add.call("obtain", {"item": _enum(items)})
-		add.call("deliver", {"item": _enum(items), "npc": _enum(survey["npcs"])})
-	if not survey["features"].is_empty():
-		add.call("inspect", {"feature": _enum(survey["features"])})
-	if not survey["locations"].is_empty():
-		add.call("reach", {"location": _enum(survey["locations"])})
-	if not survey["persuade"].is_empty():
-		add.call("persuade", {"npc": _enum(survey["persuade"])})
-	if not survey["treat"].is_empty():
-		add.call("treat", {"npc": _enum(survey["treat"])})
+	var any := {"anyOf": _step_kinds({
+		"talk": survey["npcs"], "obtain": _open_items(sim, survey), "inspect": survey["features"],
+		"reach": survey["locations"], "persuade": survey["persuade"], "treat": survey["treat"]}, survey["npcs"])}
+	var key_lists := {}
+	for k in key_targets(sim, survey):
+		key_lists.get_or_add(k.get_slice(":", 0), []).append(k.get_slice(":", 1))
 	var own: Array = []
 	for a: Dictionary in sim.hero["abilities"]:
 		own.append(a["effect"])
-	# きっかけの出来事を先に決めさせ、事件や手順がそれに続くようにする
+	# きっかけの出来事、手順、文章の順に決めさせ、あとのものが前のものに合うようにする
 	var props := {}
-	var follow := follow_events(sim)
-	if not follow.is_empty():
-		props["follows"] = _enum(follow.map(func(e: Dictionary) -> String: return e["id"]))
-	props["incident"] = _enum(sim.world.incidents.keys())
-	# 手順を先に決めさせ、依頼の文章がその手順に合うようにする
+	var givers: Array = survey["npcs"]
+	var last := last_cleared(sim)
+	if not last.is_empty():
+		props["follows"] = _enum([last["id"]])
+		var related := QuestChecker.event_ids(sim, last)
+		givers = givers.filter(func(id: String) -> bool: return id in related)
+		if givers.is_empty():
+			givers = survey["npcs"]
 	props.merge({
-		"giver": _enum(survey["npcs"]),
-		"steps": _list({"anyOf": kinds}, 2, 4),
+		"incident": _enum(sim.world.incidents.keys()),
+		"giver": _enum(givers),
+		"opening": _list(any, 1, 2),
+		"key_step": any if key_lists.is_empty() else {"anyOf": _step_kinds(key_lists)},
+		"closing": _list(any, 0, 1),
 		"approaches": _list(_obj({"means": _enum(own), "text": _str(100)}), 1, 2),
 		"title": _str(20),
 		"request": _str(200),
@@ -163,19 +156,67 @@ static func quest_schema(sim: Sim, survey: Dictionary) -> Dictionary:
 	return _obj(props)
 
 
+## 候補がない種類の手順は、そもそも選べないようにする
+static func _step_kinds(lists: Dictionary, receivers: Array = []) -> Array:
+	var fields := {"talk": "npc", "obtain": "item", "inspect": "feature", "reach": "location", "persuade": "npc", "treat": "npc"}
+	var kinds: Array = []
+	for type: String in fields:
+		var ids: Array = lists.get(type, [])
+		if not ids.is_empty():
+			kinds.append(_obj({"type": _enum([type]), fields[type]: _enum(ids), "text": _str(50)}))
+			if type == "obtain" and not receivers.is_empty():
+				kinds.append(_obj({"type": _enum(["deliver"]), "item": _enum(ids), "npc": _enum(receivers), "text": _str(50)}))
+	return kinds
+
+
+## 山場にできる手順（"obtain:bell_ledger" の形）。能力が効き目的にも合うもの、なければ能力が効くもの。
+static func key_targets(sim: Sim, survey: Dictionary) -> Array:
+	var verbs: Array = Rules.motives()[sim.hero["motive"]["kind"]]["verbs"]
+	var strong: Array = survey.get("powers", {}).keys()
+	strong = strong.filter(func(k: String) -> bool: return not k.begins_with("obtain:") or k.get_slice(":", 1) in _open_items(sim, survey))
+	var fit := strong.filter(func(k: String) -> bool: return k.get_slice(":", 0) in verbs)
+	return strong if fit.is_empty() else fit
+
+
+## 分けて書かれた手順を、ゲームで使うひと続きの steps に戻す。山場と同じ手順のくり返しは省く。
+static func join_steps(raw: Dictionary) -> void:
+	if not raw.has("key_step"):
+		return
+	var key: Variant = raw["key_step"]
+	var same := func(a: Variant) -> bool:
+		if not a is Dictionary or not key is Dictionary:
+			return false
+		return ["type", "npc", "item", "feature", "location"].all(func(f: String) -> bool: return a.get(f, "") == key.get(f, ""))
+	var steps: Array = []
+	for part: String in ["opening", "key_step", "closing"]:
+		var rows: Variant = raw.get(part, [])
+		for row: Variant in (rows if rows is Array else [rows]):
+			if part == "key_step" or not same.call(row):
+				steps.append(row)
+	raw["steps"] = steps
+
+
+## 最後に済ませた依頼の出来事。なければ空。
+static func last_cleared(sim: Sim) -> Dictionary:
+	for i in range(sim.events.size() - 1, -1, -1):
+		if sim.events[i].has("quest_no"):
+			return sim.events[i]
+	return {}
+
+
 static func _open_items(sim: Sim, survey: Dictionary) -> Array:
 	return survey["items"].filter(func(id: String) -> bool: return sim.item_state[id] in ["map", "npc"])
 
 
-## 次の依頼のきっかけにできる出来事。最後に済ませた依頼を先頭に、新しい順で3件まで。済ませた依頼がなければ空。
+## AI に知らせる出来事。最後に済ませた依頼を先頭に、新しい順で3件まで。済ませた依頼がなければ空。
 static func follow_events(sim: Sim) -> Array:
-	var list := sim.events.filter(func(e: Dictionary) -> bool: return not QuestChecker.event_ids(sim, e).is_empty())
-	list.reverse()
-	var cleared := list.filter(func(e: Dictionary) -> bool: return e.has("quest_no"))
-	if cleared.is_empty():
+	var last := last_cleared(sim)
+	if last.is_empty():
 		return []
-	list.erase(cleared[0])
-	list.push_front(cleared[0])
+	var list := sim.events.filter(func(e: Dictionary) -> bool: return not QuestChecker.event_ids(sim, e).is_empty())
+	list.erase(last)
+	list.reverse()
+	list.push_front(last)
 	return list.slice(0, 3)
 
 
@@ -201,9 +242,9 @@ static func quest_messages(sim: Sim, survey: Dictionary, feedback: PackedStringA
 	l.append("本人の目的: %s（%s。対象: %s）" % [h["motive"]["text"], motive["name"], w.label(h["motive"]["about"])])
 	l.append("")
 	if not follow.is_empty():
-		l.append("# これまでの出来事（follows に id を選ぶ）")
+		l.append("# これまでの出来事")
 		for e: Dictionary in follow:
-			l.append("- %s: %s【関わるid: %s】" % [e["id"], e["text"], "・".join(PackedStringArray(QuestChecker.event_ids(sim, e)))])
+			l.append("- %s: %s【関わり: %s】" % [e["id"], e["text"], "・".join(PackedStringArray(QuestChecker.event_ids(sim, e).map(w.label)))])
 		l.append("")
 	l.append("# 事件 incident")
 	for id: String in w.incidents:
@@ -239,32 +280,19 @@ static func quest_messages(sim: Sim, survey: Dictionary, feedback: PackedStringA
 		l.append("- %s: %s%s" % [id, w.outcomes[id]["name"], only])
 	l.append("")
 	l.append("""# 決まり
-1. steps は行う順に2〜4つ。同じ手順をくり返さない。deliver の前には、同じ item の obtain を置く。
-2. 「能力が効く」と書かれた品・対象・場所を、少なくともひとつ steps に入れる。
-3. 主人公の目的は「%s」。steps に %s のどれかを必ず入れ、link に目的とのつながりを書く。
-4. request は、依頼主 giver 本人が目の前の主人公に話すせりふ。口調の例に合わせ、自分のことは一人称で話す。自分の困りごと、steps でしてほしいこと、この主人公に頼む理由（能力や経歴）を、80〜120字の2〜3文で言い切る。主人公の心の声は混ぜない。
-5. approaches には、主人公の能力を steps のどこでどう使えるかを、60字くらいの一文で書く。
-6. lines は、steps に出てくる人が会話で言う一言。その人の口調で、依頼に関わる新しい言葉を40字くらいで書く。口調の例の文は写さない。
+1. 手順は opening（前の段取りを1〜2つ）→ key_step（山場をひとつ）→ closing（締めを0〜1つ）の順に行う。同じ手順をくり返さない。deliver の前には、同じ item の obtain を置く。
+2. key_step は、主人公の能力が生きる場面にする。opening は、その手がかりや支度になる手順にする。
+3. 主人公の目的は「%s」。link に、この依頼が目的にどうつながるかを書く。
+4. request は、依頼主 giver 本人が目の前の主人公に話すせりふ。口調の例に合わせ、自分のことは一人称で話す。自分の困りごと、手順でしてほしいこと、この主人公に頼む理由（能力や経歴）を、80〜120字の2〜3文で言い切る。主人公の心の声は混ぜない。
+5. approaches には、主人公の能力を key_step でどう使えるかを、60字くらいの一文で書く。
+6. lines は、手順に出てくる人が会話で言う一言。その人の口調で、依頼に関わる新しい言葉を40字くらいで書く。口調の例の文は写さない。
 7. choices は最後の決断。text は結末の名前を写さず、主人公が誰に何をするのかを20字くらいで書く。
-8. 名前は日本語の名前で書き、文章の中に id や英語を書かない。""" % [motive["name"], " / ".join(PackedStringArray(motive["verbs"]))])
+8. 名前は日本語の名前で書き、文章の中に id や英語を書かない。""" % motive["name"])
 	if not follow.is_empty():
-		l.append("9. follows に選んだ出来事の結果を受けた依頼にする。ふつうは先頭の、済ませた依頼を選ぶ。その出来事の「関わるid」をひとつ以上、giver・incident・steps に必ず使い、前と違う手順にする。request で前の出来事に触れる。")
-	# 小さなモデルは長い指示の途中を落としやすいので、必ず守ることだけを最後にくり返す
-	var must: PackedStringArray = []
-	if not follow.is_empty():
-		must.append("きっかけは %s。giver・incident・steps のどこかに %s のどれかを入れる。" % [follow[0]["id"], "・".join(PackedStringArray(QuestChecker.event_ids(sim, follow[0])))])
-	var strong: Array = survey.get("powers", {}).keys()
-	var fit := strong.filter(func(k: String) -> bool: return k.get_slice(":", 0) in motive["verbs"])
-	var listed := func(keys: Array) -> String: return "、".join(PackedStringArray(keys.map(func(k: String) -> String: return k.replace(":", " "))))
-	if not fit.is_empty():
-		must.append("steps に次のどれかを入れる（能力が効き、目的にも合う手順）: %s" % listed.call(fit))
-	else:
-		if not strong.is_empty():
-			must.append("steps に、能力が効く次のどれかを入れる: %s" % listed.call(strong))
-		must.append("steps の type に %s のどれかを入れる。" % " / ".join(PackedStringArray(motive["verbs"])))
+		l.append("9. これは続きの依頼。先頭の出来事 %s で主人公が選んだ結末を受けて、依頼主が頼みに来る。request でその出来事に触れ、前と違う手順にする。" % follow[0]["id"])
 	var messages := [
 		{"role": "system", "content": "\n".join(l)},
-		{"role": "user", "content": "この主人公への%s依頼を、JSONで返してください。必ず守ること:\n- %s" % ["最初の" if follow.is_empty() else "次の", "\n- ".join(must)]},
+		{"role": "user", "content": "この主人公への%s依頼を、JSONで返してください。" % ("最初の" if follow.is_empty() else "次の")},
 	]
 	_add_feedback(messages, feedback)
 	return messages

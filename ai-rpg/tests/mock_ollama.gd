@@ -65,6 +65,20 @@ func _try_parse(c: Dictionary) -> void:
 		c["due"] = now + float(r.get("delay", 0.0))
 
 
+## 依頼の見本を、実モデルが返すのと同じ opening・key_step・closing の形に分ける
+static func _split_steps(content: Variant) -> Variant:
+	if not content is Dictionary or not content.get("steps") is Array or content["steps"].size() < 2:
+		return content
+	var out: Dictionary = content.duplicate(true)
+	var steps: Array = out["steps"]
+	out.erase("steps")
+	var at := 1 if steps.size() < 4 else 2
+	out["opening"] = steps.slice(0, at)
+	out["key_step"] = steps[at]
+	out["closing"] = steps.slice(at + 1)
+	return out
+
+
 func _respond(c: Dictionary) -> void:
 	var r: Dictionary = c["reply"]
 	var peer: StreamPeerTCP = c["peer"]
@@ -73,7 +87,7 @@ func _respond(c: Dictionary) -> void:
 		if r.has("error"):
 			body = {"error": r["error"]}
 		elif r.has("content"):
-			var content: Variant = r["content"]
+			var content: Variant = _split_steps(r["content"])
 			body = {"message": {"role": "assistant", "content": content if content is String else JSON.stringify(content, "", false)}, "done": true, "done_reason": r.get("done_reason", "stop"), "eval_count": 1, "total_duration": 1000000}
 		var bytes := JSON.stringify(body).to_utf8_buffer()
 		peer.put_data(("HTTP/1.1 %d X\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % [int(r.get("code", 200)), bytes.size()]).to_utf8_buffer())

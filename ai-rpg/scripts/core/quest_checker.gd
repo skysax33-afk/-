@@ -65,7 +65,7 @@ static func check(sim: Sim, raw: Dictionary, strict: bool = true) -> Dictionary:
 		errors.append("すぐに終わってしまいます（%dターン）。離れた場所の手順を入れてください。" % solution["turns"])
 	var powers := Solver.powers_in(solution["usage"])
 	if strict and powers.is_empty():
-		errors.append("主人公の能力を使わなくても達成できる内容です。「能力が効く対象」を手順に入れてください。")
+		errors.append("主人公の能力を使わなくても達成できる手順の組み合わせです。opening と closing を、key_step と別の場所にしてください。")
 	_read_approaches(sim, raw.get("approaches", []), quest, powers)
 	quest["route"] = {"turns": solution["turns"], "means": solution["usage"].keys(), "powers": powers, "hint": route_hint(sim, solution)}
 	return {"ok": errors.is_empty(), "quest": quest, "errors": errors, "solution": solution}
@@ -74,7 +74,7 @@ static func check(sim: Sim, raw: Dictionary, strict: bool = true) -> Dictionary:
 static func _read_steps(sim: Sim, rows: Variant, quest: Dictionary, errors: PackedStringArray) -> void:
 	var w := sim.world
 	if not rows is Array:
-		errors.append("steps がありません。")
+		errors.append("手順がありません。")
 		return
 	var tables := {"npc": w.npcs, "item": w.items, "feature": w.features}
 	var seen := {}
@@ -230,7 +230,7 @@ static func _check_follow(sim: Sim, quest: Dictionary, errors: PackedStringArray
 		return
 	var ids := _ids_in(quest)
 	if not event_ids(sim, event).any(func(x: String) -> bool: return x in ids):
-		errors.append("follows に選んだ出来事「%s」と依頼につながりがありません。giver・incident・steps に、%s のどれかを使ってください。" % [event["id"], "・".join(PackedStringArray(event_ids(sim, event)))])
+		errors.append("follows に選んだ出来事「%s」と依頼につながりがありません。giver・incident・手順に、%s のどれかを使ってください。" % [event["id"], "・".join(PackedStringArray(event_ids(sim, event)))])
 	for e: Dictionary in cleared:
 		if _signature(e["steps"]) == _signature(quest["steps"]):
 			errors.append("前に済ませた依頼と手順が同じです。")

@@ -375,6 +375,22 @@ func _test_build() -> void:
 	check(follow.size() == 2 and follow[0]["id"] == "quest_1", "済ませた依頼を先頭に、関わりのある出来事だけを次の依頼のきっかけにする")
 	var linked := QuestChecker.event_ids(later, follow[0])
 	check("odo" in linked and "rook" in linked and not "publish_truth" in linked and not "helma" in linked, "きっかけのIDは、関わった人と、結末で信頼が動いた勢力の人（%s）" % "・".join(PackedStringArray(linked)))
+	var survey := Solver.survey(later)
+	survey["powers"] = {"obtain:bell_ledger": ["shadow_step"], "inspect:court_shelf": ["shadow_step"], "reach:archive": ["shadow_step"]}
+	var schema: Dictionary = Prompts.quest_schema(later, survey)["properties"]
+	var picks: Array = []
+	for kind: Dictionary in schema["key_step"]["anyOf"]:
+		for field: String in ["item", "feature", "location", "npc"]:
+			for id: String in kind["properties"].get(field, {}).get("enum", []):
+				picks.append("%s:%s" % [kind["properties"]["type"]["enum"][0], id])
+	var verbs: Array = Rules.motives()[later.hero["motive"]["kind"]]["verbs"]
+	check(not picks.is_empty() and picks.all(func(k: String) -> bool: return survey["powers"].has(k) and k.get_slice(":", 0) in verbs), "山場の候補は、能力が効いて目的にも合う手順だけ（%s）" % "・".join(PackedStringArray(picks)))
+	check(schema["follows"]["enum"] == ["quest_1"] and schema["giver"]["enum"].all(func(id: String) -> bool: return id in linked), "続きの依頼主は、前の出来事に関わった人だけから選ばせる（%s）" % "・".join(PackedStringArray(schema["giver"]["enum"])))
+	check(not Prompts.quest_schema(sim, survey)["properties"].has("follows"), "最初の依頼では、きっかけを聞かない")
+	var split := {"opening": [{"type": "talk", "npc": "mina", "text": "a"}, {"type": "inspect", "feature": "court_shelf", "text": "b"}], "key_step": {"type": "inspect", "feature": "court_shelf", "text": "c"}, "closing": [{"type": "talk", "npc": "toma", "text": "d"}]}
+	Prompts.join_steps(split)
+	check(split["steps"].map(func(s: Dictionary) -> String: return s["text"]) == ["a", "c", "d"], "分けて書かれた手順を順につなぎ、山場と同じ手順のくり返しを省く")
+
 	var copied := Samples.shadow_quest()
 	copied["lines"] = [{"npc": "mina", "line": bell.npcs["mina"]["line"]}, {"npc": "toma", "line": "台帳なら、上の棚 の奥だ。"}]
 	q = QuestChecker.check(sim, copied)
