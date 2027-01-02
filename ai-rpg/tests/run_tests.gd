@@ -385,6 +385,23 @@ func _test_build() -> void:
 	raw["motive"] = {"kind": "reclaim", "about": "helma", "text": "鐘の余分な一打の夜に荷が運び出された件を暴き、名誉を取り戻したい。"}
 	r = HeroBuilder.build(bell, raw, Samples.guard_text())
 	check(r["hero"]["motive"]["about"] == "extra_toll", "目的の文に出てこない人が対象なら、話の近い事件に直す（%s）" % r["hero"]["motive"]["about"])
+	# 実モデルが実際に返した読み違い: 弱点の言い回しから、能力を2つ作ってきた
+	var gate_city := world("floodgate_city")
+	var runaway := "影から影に渡れる流れ者クロ。鐘や大きな音を聞くと動けなくなる。追手から逃れて自由に暮らしたい。"
+	raw = Samples.shadow_hero()
+	raw["abilities"] = [
+		{"quote": "影から影に渡れる", "effect": "shadow_step", "level": 2, "name": "影移り", "how": "影を移る。"},
+		{"quote": "追手から逃れて", "effect": "stealth", "level": 3, "name": "無気配", "how": "気配を消す。"},
+		{"quote": "追手から逃れて", "effect": "climb", "level": 2, "name": "壁登り", "how": "壁を登る。"}]
+	raw["weaknesses"] = [{"quote": "鐘や大きな音を聞くと動けなくなる", "effect": "sound_freeze", "level": 2, "name": "音すくみ", "how": "音で固まる。"}]
+	raw["motive"] = {"kind": "freedom", "about": "false_tide", "text": "追手から逃れて自由に暮らしたい。"}
+	r = HeroBuilder.build(gate_city, raw, runaway)
+	var ids := func(list: Array) -> Array: return list.map(func(e: Dictionary) -> String: return e["effect"])
+	check(r["ok"] and ids.call(r["hero"]["abilities"]) == ["stealth"] and r["hero"]["abilities"][0]["substitute"] and ids.call(r["hero"]["weaknesses"]) == ["sound_freeze", "wanted"], "弱点の言い回しから作った能力は、弱点に直す（能力 %s / 弱点 %s）" % [ids.call(r["hero"]["abilities"]), ids.call(r["hero"]["weaknesses"])])
+	raw["abilities"] = [{"quote": "追手をまくのがうまい", "effect": "stealth", "level": 2, "name": "雲隠れ", "how": "人波に消える。"}]
+	raw["weaknesses"] = []
+	r = HeroBuilder.build(gate_city, raw, "追手をまくのがうまい。")
+	check(ids.call(r["hero"]["abilities"]) == ["stealth"], "能力の言い回しもある文なら、能力のまま残す")
 	r = HeroBuilder.build(bell, {}, "てすと")
 	check(not r["ok"], "空の返答でも落ちずに、理由を返す（%d件）" % r["errors"].size())
 

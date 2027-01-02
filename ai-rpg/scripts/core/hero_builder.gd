@@ -30,8 +30,9 @@ static func build(world: WorldData, raw: Dictionary, source_text: String) -> Dic
 			errors.append("%s を日本語の文で書いてください。" % key)
 
 	var notes: Array = hero["notes"]
-	_collect(world, _without_weakness_quotes(raw.get("abilities", []), raw.get("weaknesses", [])), source_text, true, hero, errors)
-	_collect(world, raw.get("weaknesses", []), source_text, false, hero, errors)
+	var traits := _sort_traits(world, raw.get("abilities", []), raw.get("weaknesses", []), notes)
+	_collect(world, traits["abilities"], source_text, true, hero, errors)
+	_collect(world, traits["weaknesses"], source_text, false, hero, errors)
 	_collect_on_hold(world, raw.get("on_hold", []), source_text, hero)
 	_resolve_conflicts(hero, notes)
 	if hero["abilities"].is_empty():
@@ -74,12 +75,47 @@ static func _motive_target(world: WorldData, about: String, motive_text: String,
 	return best
 
 
-## 弱点の根拠と同じ言葉を、能力としても挙げていたら、能力の側を捨てる
-static func _without_weakness_quotes(abilities: Variant, weaknesses: Variant) -> Variant:
+## ひとつの言葉を二重に数えないように、能力と弱点を整理する。
+## - 弱点の根拠と同じ言葉や、すでに使った言葉からは、能力を作らない
+## - 弱点の言い回しだけを根拠にした能力（「追手から逃れて」→ 忍び足 など）は、弱点として扱う
+static func _sort_traits(world: WorldData, abilities: Variant, weaknesses: Variant, notes: Array) -> Dictionary:
 	if not abilities is Array or not weaknesses is Array:
-		return abilities
-	var quotes: Array = weaknesses.filter(func(r: Variant) -> bool: return r is Dictionary).map(func(r: Dictionary) -> Variant: return r.get("quote", ""))
-	return abilities.filter(func(r: Variant) -> bool: return not r is Dictionary or not r.get("quote", null) in quotes)
+		return {"abilities": abilities, "weaknesses": weaknesses}
+	var kept: Array = []
+	var weak: Array = weaknesses.duplicate()
+	var used: Array = []
+	var known: Array = []
+	for r: Variant in weaknesses:
+		if r is Dictionary:
+			used.append(str(r.get("quote", "")))
+			known.append(str(r.get("effect", "")))
+	for r: Variant in abilities:
+		if not r is Dictionary:
+			kept.append(r)
+			continue
+		var quote := str(r.get("quote", ""))
+		if quote != "" and quote in used:
+			continue
+		used.append(quote)
+		var meant := "" if _has_cue(Rules.abilities(), str(r.get("effect", "")), quote) else _cued_weakness(world, quote)
+		if meant == "":
+			kept.append(r)
+		elif not meant in known:
+			known.append(meant)
+			weak.append({"quote": quote, "effect": meant, "level": 1})
+			notes.append("「%s」は、能力ではなく弱点「%s」として扱いました。" % [TextTools.clean(quote, 30), Rules.effect_name(meant)])
+	return {"abilities": kept, "weaknesses": weak}
+
+
+static func _has_cue(table: Dictionary, effect: String, quote: String) -> bool:
+	return table.get(effect, {}).get("cues", []).any(func(cue: String) -> bool: return quote.contains(cue))
+
+
+static func _cued_weakness(world: WorldData, quote: String) -> String:
+	for id: String in world.raw["weaknesses"]:
+		if _has_cue(Rules.weaknesses(), id, quote):
+			return id
+	return ""
 
 
 static func _collect(world: WorldData, rows: Variant, source_text: String, is_ability: bool, hero: Dictionary, errors: PackedStringArray) -> void:
