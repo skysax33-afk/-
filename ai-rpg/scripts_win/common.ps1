@@ -33,6 +33,14 @@ function Get-GameModel {
     return [string](Get-Content -LiteralPath (Join-Path $Root 'config.json') -Raw -Encoding UTF8 | ConvertFrom-Json).model
 }
 
+# 起動したプログラム自身の終了だけを待つ。Start-Process -Wait は、そこから起動された常駐プログラム（Ollama 本体など）まで待ってしまう。
+function Invoke-Program([string]$File, [string[]]$Arguments, [switch]$SameWindow) {
+    $p = Start-Process -FilePath $File -ArgumentList $Arguments -NoNewWindow:$SameWindow -PassThru
+    $null = $p.Handle   # 5.1 では、先に読んでおかないと ExitCode が空になる
+    $p.WaitForExit()
+    return $p.ExitCode
+}
+
 function Get-VerifiedFile([string]$Url, [string]$Path, [string]$Algorithm, [string]$Expected) {
     if (Test-Path -LiteralPath $Path) {
         if ((Get-FileHash -LiteralPath $Path -Algorithm $Algorithm).Hash -eq $Expected) { return }
@@ -87,8 +95,8 @@ function Install-Ollama {
     $setup = Join-Path $DownloadDir 'OllamaSetup.exe'
     Get-VerifiedFile $OllamaSetupUrl $setup 'SHA256' $OllamaSetupSha256
     Write-Note 'いまのユーザー用にインストールします（管理者権限は不要）'
-    $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
-    if ($p.ExitCode -ne 0) { throw "Ollama のインストーラーが終了コード $($p.ExitCode) で終わりました。$setup を手で実行してください。" }
+    $code = Invoke-Program $setup @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART')
+    if ($code -ne 0) { throw "Ollama のインストーラーが終了コード $code で終わりました。$setup を手で実行してください。" }
 }
 
 function Get-OllamaVersion {

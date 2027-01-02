@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
   Windows 用の実行ファイル build\windows\LocalAiRpg.exe を作る。
-  書き出しテンプレート（約1.3GB）を、はじめの1回だけ公式配布元から取得する。
+  書き出しテンプレート（約1.4GB）を、はじめの1回だけ公式配布元から取得する。
 #>
 . (Join-Path $PSScriptRoot 'scripts_win/common.ps1')
 
@@ -31,7 +31,7 @@ Write-Step '書き出し'
 $out = Join-Path $Root 'build/windows'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $exe = Join-Path $out 'LocalAiRpg.exe'
-$p = Start-Process -FilePath (Get-Godot -Console) -ArgumentList '--headless', '--path', "`"$Root`"", '--export-release', '"Windows Desktop"', "`"$exe`"" -NoNewWindow -PassThru -Wait
-if ($p.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $exe)) { Write-Bad "書き出しに失敗しました（終了コード $($p.ExitCode)）。"; exit 1 }
+$code = Invoke-Program (Get-Godot -Console) @('--headless', '--path', "`"$Root`"", '--export-release', '"Windows Desktop"', "`"$exe`"") -SameWindow
+if ($code -ne 0 -or -not (Test-Path -LiteralPath $exe)) { Write-Bad "書き出しに失敗しました（終了コード $code）。"; exit 1 }
 Copy-Item -LiteralPath (Join-Path $Root 'config.json') -Destination $out -Force
 Write-Good "できました: $exe"

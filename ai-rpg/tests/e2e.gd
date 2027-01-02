@@ -57,6 +57,7 @@ func _run() -> void:
 		Settings.values()["timeout_sec"] = float(args["timeout"])
 	if args.has("seed"):
 		main.generator.fixed_seed = int(args["seed"])
+	SaveStore.dir = "user://saves_test"   # 遊んだセーブには触らない
 	for slot in range(1, SaveStore.SLOTS + 1):
 		SaveStore.erase(slot)
 	main.show_title()

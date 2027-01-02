@@ -2,17 +2,17 @@ class_name SaveStore
 extends RefCounted
 ## セーブデータ。生成済みの主人公とクエストもそのまま入れるので、再開に AI は要らない。
 
-const DIR := "user://saves"
+static var dir := "user://saves"     ## テストでは別の場所に差し替える
 const VERSION := 1
 const SLOTS := 3
 
 
 static func path(slot: int) -> String:
-	return DIR.path_join("slot%d.json" % slot)
+	return dir.path_join("slot%d.json" % slot)
 
 
 static func save(slot: int, sim: Sim) -> Error:
-	DirAccess.make_dir_recursive_absolute(DIR)
+	DirAccess.make_dir_recursive_absolute(dir)
 	var data := {"version": VERSION, "saved_at": Time.get_datetime_string_from_system(false, true), "state": sim.to_dict()}
 	# 書きかけで壊れないよう、別名で書いてから置き換える
 	var temp := path(slot) + ".tmp"

@@ -16,6 +16,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	SaveStore.dir = "user://saves_test"   # 遊んだセーブには触らない
 	var wanted := OS.get_cmdline_user_args()
 	for g in GROUPS:
 		if wanted.is_empty() or g in wanted:

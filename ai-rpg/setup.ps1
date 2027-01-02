@@ -19,7 +19,7 @@ $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
 if ($smi) { Write-Good "GPU: $((& $smi.Source --query-gpu=name,memory.total,driver_version --format=csv,noheader | Select-Object -First 1))" }
 else { Write-Note 'NVIDIA GPU が見つかりません。CPU でも動きますが、生成に数分かかります。' }
 $modelDir = if ($env:OLLAMA_MODELS) { $env:OLLAMA_MODELS } else { $env:USERPROFILE }
-foreach ($d in @($Root, $modelDir) | ForEach-Object { (Split-Path -Qualifier $_).TrimEnd(':') } | Select-Object -Unique) {
+foreach ($d in @($Root, $modelDir) | Where-Object { $_ -match '^[A-Za-z]:' } | ForEach-Object { (Split-Path -Qualifier $_).TrimEnd(':') } | Select-Object -Unique) {
     $drive = Get-PSDrive -Name $d
     $free = [math]::Round($drive.Free / 1GB, 1)
     if ($free -lt 12) { Write-Note "${d}: の空きは $free GB です。Godot・Ollama・モデルで合計 10GB ほど使います。" }
@@ -40,7 +40,7 @@ Write-Good "起動を確認（$OllamaUrl、バージョン $version）"
 Write-Step "学習済みモデル $Model"
 if (Test-HasModel $Model) { Write-Good '取得済み' }
 else {
-    Write-Note '取得します（qwen3.5:4b は約3.4GB）。途中で止まっても、もう一度実行すれば続きから進みます。'
+    Write-Note '取得します（qwen3.5:4b は約3.3GB）。途中で止まっても、もう一度実行すれば続きから進みます。'
     & (Get-Ollama) pull $Model
     if ($LASTEXITCODE -ne 0 -or -not (Test-HasModel $Model)) { Write-Bad 'モデルを取得できませんでした。ネットワークを確かめて、もう一度実行してください。'; exit 1 }
     Write-Good '取得しました'
@@ -49,8 +49,8 @@ Write-Note '応答を確かめています（はじめの1回はモデルの読�
 Test-ModelOutput $Model
 
 Write-Step 'ゲームの準備'
-$p = Start-Process -FilePath (Get-Godot -Console) -ArgumentList '--headless', '--path', "`"$Root`"", '--import' -NoNewWindow -PassThru -Wait
-if ($p.ExitCode -ne 0) { Write-Bad "Godot の読み込みが終了コード $($p.ExitCode) で終わりました。"; exit 1 }
+$code = Invoke-Program (Get-Godot -Console) @('--headless', '--path', "`"$Root`"", '--import') -SameWindow
+if ($code -ne 0) { Write-Bad "Godot の読み込みが終了コード $code で終わりました。"; exit 1 }
 Write-Good '素材を読み込みました'
 
 Write-Host ''
