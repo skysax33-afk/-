@@ -329,6 +329,10 @@ func _test_build() -> void:
 	check(r["hero"]["abilities"][0]["effect"] == "stealth" and r["hero"]["abilities"][0]["substitute"] and r["hero"]["on_hold"].size() == 1, "魔法のない世界では、影渡りを忍び足に置き換えて保留を示す")
 	check("shadow_step" in JSON.stringify(Prompts.hero_schema(city)) and "この世界では使えない力" in Prompts.hero_messages(city, "影から影に渡れる。", [])[0]["content"], "この世界で使えない力も、そのまま返させて、ゲーム側で置き換える")
 	raw = Samples.shadow_hero()
+	raw["abilities"].append({"quote": raw["weaknesses"][0]["quote"], "effect": "shadow_step", "level": 1, "name": "音に凍りつく", "how": ""})
+	r = HeroBuilder.build(city, raw, Samples.shadow_text())
+	check(r["ok"] and r["hero"]["on_hold"].size() == 1, "弱点と同じ言葉を根拠にした能力は数えない")
+	raw = Samples.shadow_hero()
 	raw["on_hold"] = [{"quote": "追手から逃れて", "reason": "使えない", "nearest": "none"}]
 	r = HeroBuilder.build(city, raw, Samples.shadow_text() + "追手から逃れて暮らす。")
 	check(r["hero"]["weaknesses"].any(func(x: Dictionary) -> bool: return x["effect"] == "wanted") and not r["hero"]["on_hold"].any(func(x: Dictionary) -> bool: return x["quote"] == "追手から逃れて"), "保留に入れられた弱点を、弱点として拾う")

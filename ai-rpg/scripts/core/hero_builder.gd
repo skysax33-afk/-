@@ -30,7 +30,7 @@ static func build(world: WorldData, raw: Dictionary, source_text: String) -> Dic
 			errors.append("%s を日本語の文で書いてください。" % key)
 
 	var notes: Array = hero["notes"]
-	_collect(world, raw.get("abilities", []), source_text, true, hero, errors)
+	_collect(world, _without_weakness_quotes(raw.get("abilities", []), raw.get("weaknesses", [])), source_text, true, hero, errors)
 	_collect(world, raw.get("weaknesses", []), source_text, false, hero, errors)
 	_collect_on_hold(world, raw.get("on_hold", []), source_text, hero)
 	_resolve_conflicts(hero, notes)
@@ -72,6 +72,14 @@ static func _motive_target(world: WorldData, about: String, motive_text: String,
 			best = id
 			best_score = score
 	return best
+
+
+## 弱点の根拠と同じ言葉を、能力としても挙げていたら、能力の側を捨てる
+static func _without_weakness_quotes(abilities: Variant, weaknesses: Variant) -> Variant:
+	if not abilities is Array or not weaknesses is Array:
+		return abilities
+	var quotes: Array = weaknesses.filter(func(r: Variant) -> bool: return r is Dictionary).map(func(r: Dictionary) -> Variant: return r.get("quote", ""))
+	return abilities.filter(func(r: Variant) -> bool: return not r is Dictionary or not r.get("quote", null) in quotes)
 
 
 static func _collect(world: WorldData, rows: Variant, source_text: String, is_ability: bool, hero: Dictionary, errors: PackedStringArray) -> void:
