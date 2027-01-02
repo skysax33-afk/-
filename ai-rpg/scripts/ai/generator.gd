@@ -123,6 +123,8 @@ func run_async(job: Callable) -> Variant:
 
 func _survey_async(sim: Sim) -> Dictionary:
 	var survey: Dictionary = await run_async(func() -> Dictionary: return Solver.survey(sim))
+	# いまいる場所へ「行く」手順は、始めた瞬間に終わってしまうので候補から外す
+	survey["locations"].erase(sim.world.zone_at(sim.pos).get("id", ""))
 	# 対象ごとに「主人公の能力が経路に効くか」を並列で確かめる
 	var targets: Array = []
 	for id: String in Prompts._open_items(sim, survey):

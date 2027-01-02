@@ -30,6 +30,9 @@ static func check(sim: Sim, raw: Dictionary, strict: bool = true) -> Dictionary:
 	for key: String in ["request", "link"]:
 		if not TextTools.is_japanese(quest[key]):
 			errors.append("%s を日本語の文で書いてください。" % key)
+	# 「ルーク、…」のように依頼主の名を呼んで始まる文は、主人公のせりふになってしまっている
+	if strict and w.npcs.has(quest["giver"]) and String(quest["request"]).begins_with(w.npcs[quest["giver"]]["name"] + "、"):
+		errors.append("request が主人公のせりふになっています。依頼主の%sが、主人公に頼む言葉にしてください。" % w.npcs[quest["giver"]]["name"])
 	if not w.incidents.has(quest["incident"]):
 		errors.append("incident「%s」は存在しません。" % TextTools.clean(quest["incident"], 30))
 	if not w.npcs.has(quest["giver"]):

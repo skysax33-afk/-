@@ -379,6 +379,7 @@ func _test_build() -> void:
 		["目的に合う手順がない", func(x: Dictionary) -> void: x["steps"] = [{"type": "reach", "location": "archive"}, {"type": "talk", "npc": "mina"}], "目的"],
 		["達成できない説得", func(x: Dictionary) -> void: x["steps"][2] = {"type": "persuade", "npc": "helma"}, "手順3"],
 		["能力が要らない", func(x: Dictionary) -> void: x["steps"] = [{"type": "obtain", "item": "lantern"}, {"type": "obtain", "item": "herb_bundle"}], "能力"],
+		["主人公のせりふになった依頼文", func(x: Dictionary) -> void: x["request"] = "ミナ、私の影渡りで記録庫を調べたい。", "主人公のせりふ"],
 		["日本語でない依頼文", func(x: Dictionary) -> void: x["request"] = "Please find the ledger.", "日本語"],
 	]
 	for c: Array in cases:
