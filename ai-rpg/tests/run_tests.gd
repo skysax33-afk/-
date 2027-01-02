@@ -330,6 +330,7 @@ func _test_build() -> void:
 	check("shadow_step" in JSON.stringify(Prompts.hero_schema(city)) and "この世界では使えない力" in Prompts.hero_messages(city, "影から影に渡れる。", [])[0]["content"], "この世界で使えない力も、そのまま返させて、ゲーム側で置き換える")
 	raw = Samples.shadow_hero()
 	raw["abilities"].append({"quote": raw["weaknesses"][0]["quote"], "effect": "shadow_step", "level": 1, "name": "音に凍りつく", "how": ""})
+	raw["motive"]["about"] = "lost_diver"
 	r = HeroBuilder.build(city, raw, Samples.shadow_text())
 	check(r["ok"] and r["hero"]["on_hold"].size() == 1, "弱点と同じ言葉を根拠にした能力は数えない")
 	raw = Samples.shadow_hero()
