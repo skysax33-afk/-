@@ -2,6 +2,7 @@ extends SceneTree
 ## 実モデルでの生成確認（画面なし）。主人公と最初の依頼を作り、結果と差を表示する。
 ## 例: godot --headless --path . --script tests/real_model.gd -- --cases=0,1 --timeout=600 --out=/tmp/real.json
 ##   --cases   CASES の番号（省略ですべて）
+##   --next=セーブのパス --times=3   依頼を済ませたセーブから、次の依頼だけを作る
 
 const CASES: Array = [
 	["bell_citadel", 0], ["bell_citadel", 1], ["bell_citadel", 2],
@@ -23,6 +24,9 @@ func _run() -> void:
 	root.add_child(gen)
 	if args.has("seed"):
 		gen.fixed_seed = int(args["seed"])
+	if args.has("next"):
+		await _next(gen, args["next"], int(args.get("times", "1")))
+		return
 	var picks: Array = Array((args["cases"] as String).split(",")) if args.has("cases") else range(CASES.size())
 	var results: Array = []
 	for p: Variant in picks:
@@ -75,6 +79,27 @@ func _run() -> void:
 			f.store_string(JSON.stringify(results, "  ", false))
 	print("結果: %d / %d 件で、遊べる主人公と依頼ができた" % [results.size(), picks.size()])
 	quit(0 if results.size() == picks.size() else 1)
+
+
+func _next(gen: Generator, path: String, times: int) -> void:
+	var good := 0
+	for i in times:
+		var state: Dictionary = Sim.ints(JSON.parse_string(FileAccess.get_file_as_string(path)))["state"]
+		var loaded := Sim.from_dict(WorldData.load_by_id(state["world_id"]), state)
+		var t0 := Time.get_ticks_msec()
+		var q: Dictionary = await gen.make_quest(loaded)
+		_attempts(q)
+		if not q["ok"]:
+			print("  NG 次の依頼: ", q["message"])
+			continue
+		good += 1
+		var quest: Dictionary = q["quest"]
+		print("  OK 次の依頼 %d秒 作り直し%d回 きっかけ %s 「%s」%s: %s" % [(Time.get_ticks_msec() - t0) / 1000, q["attempts"].size(), quest["follows"], quest["title"], loaded.world.label(quest["giver"]), quest["request"]])
+		for s: Dictionary in quest["steps"]:
+			print("   - ", loaded.step_label(s))
+		print("   道 %dターン %s" % [quest["route"]["turns"], quest["route"]["means"]])
+	print("結果: %d / %d 件で、次の依頼ができた" % [good, times])
+	quit(0 if good == times else 1)
 
 
 func _attempts(r: Dictionary) -> void:
