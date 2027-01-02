@@ -19,6 +19,37 @@ static func clean(value: Variant, max_length: int) -> String:
 	return out
 
 
+## AI の文章を整える。外側のかぎ括弧を外し、字数の上限で途中まで書かれた文は、最後の句点までに切る。
+static func sentence(value: Variant, max_length: int) -> String:
+	var text := clean(value, 1000)
+	while text.length() > 2 and text.begins_with("「") and text.ends_with("」") and not "」" in text.substr(1, text.length() - 2).trim_prefix("「").trim_suffix("」"):
+		text = text.substr(1, text.length() - 2)
+	var cut := -1
+	for i in mini(text.length(), max_length):
+		if text[i] in "。！？!?" and (i + 1 >= text.length() or not text[i + 1] in "」』"):
+			cut = i
+	if text.length() > max_length or (text != "" and not text[-1] in "。！？!?…」』）"):
+		if cut >= 7:
+			return text.left(cut + 1)
+		if text.length() > max_length:
+			return text.left(max_length - 1) + "…"
+	return text
+
+
+## 名前や見出しとして使えるか。英字の ID がそのまま入ったものをはじく。
+static func label_or(value: Variant, max_length: int, fallback: String) -> String:
+	var text := clean(value, max_length)
+	var latin := 0
+	var japanese := false
+	for ch in text:
+		var code := ch.to_lower().unicode_at(0)
+		if code >= 0x61 and code <= 0x7A or ch == "_":
+			latin += 1
+		elif code >= 0x3041 and code <= 0x9FFF:
+			japanese = true
+	return text if japanese and latin < 3 else fallback
+
+
 ## かなを含む文か。中国語や英語だけの出力をはじく。
 static func is_japanese(text: String) -> bool:
 	if text.length() < 2:

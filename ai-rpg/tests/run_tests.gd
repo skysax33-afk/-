@@ -330,6 +330,15 @@ func _test_build() -> void:
 	raw["abilities"] = [{"quote": "影から影に渡れる", "effect": "shadow_step", "level": 2}, {"quote": "人と話す", "effect": "persuade", "level": 2}]
 	r = HeroBuilder.build(bell, raw, Samples.shadow_text())
 	check(r["hero"]["abilities"].size() == 1, "弱点と矛盾する能力（口下手と話術）を保留にする")
+	raw = Samples.guard_hero()
+	raw["abilities"][0]["name"] = "night_police_f"
+	raw["past"] = "夜警隊を追われた。rook（ルーク）に罪を着せられ、いまは町の外れで"
+	r = HeroBuilder.build(bell, raw, Samples.guard_text())
+	check(r["hero"]["abilities"][0]["name"] == Rules.effect_name("authority"), "英字の技名は、日本語の名前に直す")
+	check(r["hero"]["past"] == "夜警隊を追われた。", "途中で切れた文を、最後の句点までに整える")
+	check(TextTools.sentence("「「台帳が一枚足りません」」", 100) == "台帳が一枚足りません" and TextTools.sentence("「行くぞ」と彼は「言った」", 100) == "「行くぞ」と彼は「言った」", "外側のかぎ括弧だけを外す")
+	check(bell.localize("台帳（bell_ledger）を読み、archiveへ行く。") == "台帳を読み、記録庫へ行く。", "文章に混ざったIDを、名前に直す（%s）" % bell.localize("台帳（bell_ledger）を読み、archiveへ行く。"))
+	check("poor_speech" in Prompts.hero_messages(bell, "話すのは苦手だ。", [])[1]["content"], "見落としやすい弱点の手がかりを、AIに渡す")
 	r = HeroBuilder.build(bell, {}, "てすと")
 	check(not r["ok"], "空の返答でも落ちずに、理由を返す（%d件）" % r["errors"].size())
 

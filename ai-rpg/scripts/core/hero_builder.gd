@@ -15,10 +15,10 @@ static func build(world: WorldData, raw: Dictionary, source_text: String) -> Dic
 	var errors: PackedStringArray = []
 	var hero := {
 		"name": TextTools.clean(raw.get("name", ""), 20),
-		"title": TextTools.clean(raw.get("title", ""), 30),
-		"looks": TextTools.clean(raw.get("looks", ""), 120),
-		"past": TextTools.clean(raw.get("past", ""), 160),
-		"nature": TextTools.clean(raw.get("nature", ""), 120),
+		"title": TextTools.label_or(raw.get("title", ""), 30, "旅の者"),
+		"looks": world.localize(TextTools.sentence(raw.get("looks", ""), 120)),
+		"past": world.localize(TextTools.sentence(raw.get("past", ""), 160)),
+		"nature": world.localize(TextTools.sentence(raw.get("nature", ""), 120)),
 		"source_text": source_text,
 		"world_id": world.id,
 		"abilities": [], "weaknesses": [], "on_hold": [], "notes": [],
@@ -50,7 +50,7 @@ static func build(world: WorldData, raw: Dictionary, source_text: String) -> Dic
 	if not world.npcs.has(about) and not world.incidents.has(about):
 		errors.append("motive.about「%s」はこの世界に存在しません。" % TextTools.clean(about, 30))
 		about = world.incidents.keys()[0]
-	var motive_text := TextTools.clean(motive.get("text", ""), 120)
+	var motive_text := world.localize(TextTools.sentence(motive.get("text", ""), 120))
 	if not TextTools.is_japanese(motive_text):
 		errors.append("motive.text を日本語の文で書いてください。")
 	hero["motive"] = {"kind": kind, "about": about, "text": motive_text}
@@ -81,11 +81,10 @@ static func _collect(world: WorldData, rows: Variant, source_text: String, is_ab
 		var level := clampi(int(row.get("level", 1)), 1, (table[effect]["levels"] as Array).size())
 		var entry := {
 			"effect": effect, "level": level, "quote": quote,
-			"name": TextTools.clean(row.get("name", ""), 20), "how": TextTools.clean(row.get("how", ""), 100),
+			"name": TextTools.label_or(row.get("name", ""), 20, Rules.effect_name(effect)),
+			"how": world.localize(TextTools.sentence(row.get("how", ""), 100)),
 			"substitute": false,
 		}
-		if entry["name"] == "":
-			entry["name"] = Rules.effect_name(effect)
 		var same := -1
 		for i in out.size():
 			if out[i]["effect"] == effect:

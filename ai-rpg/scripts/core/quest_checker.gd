@@ -17,16 +17,16 @@ static func check(sim: Sim, raw: Dictionary, strict: bool = true) -> Dictionary:
 	var w := sim.world
 	var errors: PackedStringArray = []
 	var quest := {
-		"title": TextTools.clean(raw.get("title", ""), 30),
+		"title": TextTools.label_or(raw.get("title", ""), 30, ""),
 		"incident": String(raw.get("incident", "")),
 		"giver": String(raw.get("giver", "")),
 		"follows": String(raw.get("follows", "")),
-		"request": TextTools.clean(raw.get("request", ""), 200),
-		"link": TextTools.clean(raw.get("link", ""), 140),
+		"request": w.localize(TextTools.sentence(raw.get("request", ""), 220)),
+		"link": w.localize(TextTools.sentence(raw.get("link", ""), 140)),
 		"steps": [], "choices": [], "approaches": [], "lines": {},
 	}
 	if quest["title"] == "":
-		errors.append("title が空です。")
+		errors.append("title を日本語で書いてください。")
 	for key: String in ["request", "link"]:
 		if not TextTools.is_japanese(quest[key]):
 			errors.append("%s を日本語の文で書いてください。" % key)
@@ -82,7 +82,7 @@ static func _read_steps(sim: Sim, rows: Variant, quest: Dictionary, errors: Pack
 		if not STEP_FIELDS.has(type):
 			errors.append("手順の種類「%s」は使えません。" % TextTools.clean(type, 30))
 			continue
-		var s := {"type": type, "text": TextTools.clean(row.get("text", ""), 80)}
+		var s := {"type": type, "text": w.localize(TextTools.clean(row.get("text", ""), 80))}
 		var valid := true
 		for field: String in STEP_FIELDS[type]:
 			var id := String(row.get(field, ""))
@@ -142,7 +142,7 @@ static func _read_choices(sim: Sim, rows: Variant, quest: Dictionary, errors: Pa
 			errors.append("結末「%s」は、この依頼の内容と関係がありません。" % w.label(id))
 			continue
 		used[id] = true
-		var text := TextTools.clean(row.get("text", ""), 60)
+		var text := w.localize(TextTools.clean(row.get("text", ""), 60))
 		quest["choices"].append({"outcome": id, "text": text if TextTools.is_japanese(text) else w.label(id)})
 
 
@@ -162,7 +162,7 @@ static func _read_lines(sim: Sim, rows: Variant, quest: Dictionary) -> void:
 		return
 	for row: Variant in rows:
 		if row is Dictionary and sim.world.npcs.has(String(row.get("npc", ""))):
-			var line := TextTools.clean(row.get("line", ""), 120)
+			var line := sim.world.localize(TextTools.sentence(row.get("line", ""), 120))
 			if TextTools.is_japanese(line):
 				quest["lines"][String(row["npc"])] = line
 
@@ -175,7 +175,7 @@ static func _read_approaches(sim: Sim, rows: Variant, quest: Dictionary, powers:
 		if not row is Dictionary:
 			continue
 		var means := String(row.get("means", ""))
-		var text := TextTools.clean(row.get("text", ""), 100)
+		var text := sim.world.localize(TextTools.sentence(row.get("text", ""), 120))
 		if TextTools.is_japanese(text) and sim.own_level(means) > 0:
 			quest["approaches"].append({"means": means, "text": text, "confirmed": means in powers})
 

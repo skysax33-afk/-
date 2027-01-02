@@ -252,6 +252,27 @@ func label(any_id: String) -> String:
 	return Rules.effect_name(any_id)
 
 
+## AI の文章に混ざった ID を、画面に出せる名前に直す
+func localize(text: String) -> String:
+	var re := RegEx.create_from_string("[（(]?[a-z]+(_[a-z]+)*[）)]?")
+	var out := ""
+	var at := 0
+	for m in re.search_all(text):
+		var found := m.get_string()
+		var word := found.lstrip("（(").rstrip("）)")
+		var known := label(word)
+		if word.length() < 3 or (known == word and not "_" in word):
+			continue
+		out += text.substr(at, m.get_start() - at)
+		# 「裁きの台帳（bell_ledger）」のような注記は落とし、文の部品になっている ID は名前にする
+		if found == word and known != word:
+			out += known
+		elif found != word and not (found[0] in "（(" and found[-1] in "）)"):
+			out += found.replace(word, known if known != word else "")
+		at = m.get_end()
+	return out + text.substr(at)
+
+
 ## 世界データの形式チェック。戻り値は誤りの一覧（空なら正常）。
 static func check_raw(data: Dictionary) -> PackedStringArray:
 	var errors: PackedStringArray = []
