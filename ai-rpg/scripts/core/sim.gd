@@ -978,7 +978,19 @@ func choose(choice_index: int) -> Dictionary:
 				ids.append(s[key])
 	_add_event("quest_%d" % quest_no, "依頼「%s」で%sは「%s」を選んだ。%s" % [quest["title"], hero["name"], outcome["name"], outcome["result"]], ids, {"quest_no": quest_no, "outcome": choice["outcome"], "incident": quest["incident"], "steps": quest["steps"].duplicate(true)})
 	messages.append(outcome["result"])
+	_rest_at_start()
 	return _ok()
+
+
+## 依頼を終えたら出発点に戻り、ひと息つく。次の依頼は、いつも落ち着いた場所から始まる。
+func _rest_at_start() -> void:
+	pos = world.start
+	turn = (turn / world.period + 1) * world.period
+	hp = hp_max()
+	en = en_max()
+	last_caught = false
+	_dirty()
+	messages.append("仕事を終え、%sでひと息ついた。体力と気力が戻った。" % world.zone_at(world.start)["name"])
 
 
 func _add_event(id: String, text: String, ids: Array, extra: Dictionary = {}) -> void:

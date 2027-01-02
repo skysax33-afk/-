@@ -216,7 +216,9 @@ func _test_rules() -> void:
 	s.pos = Vector2i(14, 12)
 	s.act({"a": "talk", "id": "mina"})
 	check(s.quest_phase == "choice", "手順を終えると決断になる")
+	s.hp = 1
 	s.choose(0)
+	check(s.pos == bell.start and s.turn % bell.period == 0 and s.hp == s.hp_max() and s.en == s.en_max(), "依頼を終えると出発点に戻り、体力と気力が回復する")
 	check(s.quest_phase == "cleared" and not s.cycle_active(18) and s.events.back()["outcome"] == "silence_bell", "結末「大鐘を止める」で、以後は鐘が鳴らない")
 	s.flags["odo_free"] = true
 	check(s.npc_pos("odo") == Vector2i(21, 14), "結末「オドを牢から出す」で、オドの居場所が変わる")
@@ -295,6 +297,32 @@ func _test_solver() -> void:
 
 
 # ---- AI の返答を確定する処理 -------------------------------------------------
+
+	# 不利な弱点を2つ持つ主人公でも、着いた先に閉じ込められない（達成したあと、出発点まで戻れる）
+	for c: Array in [["floodgate_city", {"stealth": 1}, {"sound_freeze": 2, "wanted": 2}], ["bell_citadel", {"shadow_step": 2}, {"sound_freeze": 2, "poor_speech": 1}]]:
+		var w: WorldData = world(c[0])
+		var hard := start(w, c[1], c[2], {"en_max": 6})
+		var base := Solver.survey(hard)
+		var steps: Array = []
+		for pair: Array in [["obtain", "item", "items"], ["inspect", "feature", "features"], ["reach", "location", "locations"], ["talk", "npc", "npcs"]]:
+			for id: String in base[pair[2]]:
+				steps.append({"type": pair[0], pair[1]: id})
+		var results: Array = []
+		results.resize(steps.size())
+		var job := func(i: int) -> void:
+			var trip := hard.clone()
+			trip.start_quest(quest_of(w, [steps[i]]))
+			if trip.quest_phase != "active":
+				return                                   # 始めた時点で達成済み
+			var out := Solver.solve(trip)
+			if out["ok"]:
+				trip.start_quest(quest_of(w, [steps[i], {"type": "reach", "location": w.zone_at(w.start)["id"]}]))
+				var back := Solver.solve(trip)
+				results[i] = "" if back["ok"] else w.label(steps[i].values()[1])
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(job, steps.size()))
+		var stuck := results.filter(func(x: Variant) -> bool: return x != null and x != "")
+		check(results.count("") > 20 and stuck.is_empty(), "%s: 行けた先から出発点まで戻れる（%d件。戻れない: %s）" % [w.name, results.count(""), stuck])
+
 
 func _test_build() -> void:
 	var bell := world("bell_citadel")
@@ -388,8 +416,9 @@ func _test_build() -> void:
 	check(schema["follows"]["enum"] == ["quest_1"] and schema["giver"]["enum"].all(func(id: String) -> bool: return id in linked), "続きの依頼主は、前の出来事に関わった人だけから選ばせる（%s）" % "・".join(PackedStringArray(schema["giver"]["enum"])))
 	check(not Prompts.quest_schema(sim, survey)["properties"].has("follows"), "最初の依頼では、きっかけを聞かない")
 	var split := {"opening": [{"type": "talk", "npc": "mina", "text": "a"}, {"type": "inspect", "feature": "court_shelf", "text": "b"}], "key_step": {"type": "inspect", "feature": "court_shelf", "text": "c"}, "closing": [{"type": "talk", "npc": "toma", "text": "d"}]}
+	split["opening"].push_front({"type": "talk", "npc": "toma", "text": "z"})
 	Prompts.join_steps(split)
-	check(split["steps"].map(func(s: Dictionary) -> String: return s["text"]) == ["a", "c", "d"], "分けて書かれた手順を順につなぎ、山場と同じ手順のくり返しを省く")
+	check(split["steps"].map(func(s: Dictionary) -> String: return s["text"]) == ["a", "c", "d"], "分けて書かれた手順を順につなぎ、同じ手順のくり返しを省く")
 
 	var copied := Samples.shadow_quest()
 	copied["lines"] = [{"npc": "mina", "line": bell.npcs["mina"]["line"]}, {"npc": "toma", "line": "台帳なら、上の棚 の奥だ。"}]

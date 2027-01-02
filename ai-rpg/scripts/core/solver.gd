@@ -5,6 +5,9 @@ extends RefCounted
 ## つまり ok が返ったときは「その手順で最後まで行けた」ことが確認済み。
 
 const MAX_ROUNDS := 60
+## 行き詰まったとき、ひとつ前の手順への出発を遅らせて試し直す回数と、1回ごとに延ばす待ち時間
+const MAX_DELAYS := 5
+const DELAY_TURNS := 4
 
 
 ## 到達範囲の探索結果
@@ -344,6 +347,8 @@ static func _attempt(from: Sim, allowed: Dictionary, banned: Dictionary) -> Dict
 	var plan: Array[Dictionary] = []
 	var start_turn := sim.turn
 	var caught_before := sim.caught_count
+	var depart := {}       # ひとつ前の手順へ出発した時点の {step, sim, plan}
+	var delays := 0
 	for round_no in MAX_ROUNDS:
 		if sim.quest_phase != "active":
 			break
@@ -367,7 +372,21 @@ static func _attempt(from: Sim, allowed: Dictionary, banned: Dictionary) -> Dict
 						node = nav.first[i]
 						action = option
 		if node == -1:
-			return _failed(sim, plan, _explain(sim, target, ready))
+			# 着いた時刻が悪く、見張りに挟まれただけかもしれない。出発を遅らせて着く時刻をずらす
+			delays += 1
+			if depart.is_empty() or delays > MAX_DELAYS:
+				return _failed(sim, plan, _explain(sim, target, ready))
+			var retry: Sim = depart["sim"].clone()
+			var retry_plan: Array[Dictionary] = depart["plan"].duplicate()
+			for k in DELAY_TURNS * delays:
+				retry.act({"a": "wait"})
+				retry_plan.append({"a": "wait"})
+			if retry.caught_count != caught_before:
+				return _failed(sim, plan, _explain(sim, target, ready))
+			sim = retry
+			plan = retry_plan
+			continue
+		var leg := {"step": sim.step, "sim": sim.clone(), "plan": plan.duplicate()}
 		var todo := path_to(sim, nav, node)
 		if action["a"] != "reach":
 			var clean := action.duplicate()
@@ -378,6 +397,9 @@ static func _attempt(from: Sim, allowed: Dictionary, banned: Dictionary) -> Dict
 			if not result["ok"] or sim.caught_count != caught_before:
 				return _failed(sim, plan, "経路の再現に失敗: %s %s" % [a, result["why"]])
 			plan.append(a)
+		if sim.step != leg["step"] and depart.get("step", -1) != leg["step"]:
+			depart = leg
+			delays = 0
 	if sim.quest_phase != "choice":
 		return _failed(sim, plan, "手順が多すぎて確かめきれません")
 	return {"ok": true, "plan": plan, "turns": sim.turn - start_turn, "usage": sim.usage, "at_step": sim.step, "why": ""}

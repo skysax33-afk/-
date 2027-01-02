@@ -178,22 +178,28 @@ static func key_targets(sim: Sim, survey: Dictionary) -> Array:
 	return strong if fit.is_empty() else fit
 
 
-## 分けて書かれた手順を、ゲームで使うひと続きの steps に戻す。山場と同じ手順のくり返しは省く。
+## 分けて書かれた手順を、ゲームで使うひと続きの steps に戻す。
+## 同じ手順のくり返しは、山場を残し、それ以外はあとのほうを残して省く。
 static func join_steps(raw: Dictionary) -> void:
 	if not raw.has("key_step"):
 		return
-	var key: Variant = raw["key_step"]
-	var same := func(a: Variant) -> bool:
-		if not a is Dictionary or not key is Dictionary:
-			return false
-		return ["type", "npc", "item", "feature", "location"].all(func(f: String) -> bool: return a.get(f, "") == key.get(f, ""))
-	var steps: Array = []
-	for part: String in ["opening", "key_step", "closing"]:
-		var rows: Variant = raw.get(part, [])
-		for row: Variant in (rows if rows is Array else [rows]):
-			if part == "key_step" or not same.call(row):
-				steps.append(row)
-	raw["steps"] = steps
+	var name_of := func(s: Variant) -> String:
+		if not s is Dictionary:
+			return str(s)
+		return ":".join(PackedStringArray(["type", "npc", "item", "feature", "location"].map(func(f: String) -> String: return str(s.get(f, "")))))
+	var rows := func(part: String) -> Array:
+		return raw[part] if raw.get(part) is Array else []
+	var seen := {name_of.call(raw["key_step"]): true}
+	var keep := func(list: Array) -> Array:
+		var kept: Array = []
+		for i in range(list.size() - 1, -1, -1):
+			if not seen.has(name_of.call(list[i])):
+				seen[name_of.call(list[i])] = true
+				kept.push_front(list[i])
+		return kept
+	var closing: Array = keep.call(rows.call("closing"))
+	var opening: Array = keep.call(rows.call("opening"))
+	raw["steps"] = opening + [raw["key_step"]] + closing
 
 
 ## 最後に済ませた依頼の出来事。なければ空。

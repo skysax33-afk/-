@@ -61,7 +61,7 @@
       "opens": [{"item": "bridge_pass"}, {"item": "work_vest", "no_id": true}, {"effect": "authority", "min": 1}, {"flag": "bridge_open"}],
       "hint": "渡橋札か組合の作業着、あるいは身分が要る"},
     {"id": "drawbridge", "name": "はね橋の巻上げ機", "kind": "machine", "tiles": [[22, 8]],
-      "opens": [{"effect": "operate", "min": 1}, {"item": "crank_handle"}, {"effect": "force", "min": 3}],
+      "opens": [{"effect": "operate", "min": 1}, {"item": "crank_handle"}, {"item": "spare_gear"}, {"effect": "force", "min": 3}],
       "hint": "機械いじり1、手回しクランク、怪力3のいずれかで橋を下ろせる"},
     {"id": "pump_door", "name": "ポンプ場の扉", "kind": "lock", "tiles": [[16, 4]],
       "opens": [{"item": "work_vest"}, {"effect": "unlock", "min": 1}, {"effect": "force", "min": 2}, {"effect": "operate", "min": 2}],
@@ -72,7 +72,7 @@
   ],
   "guards": [
     {"id": "quay_patrol", "name": "北岸の巡回員", "vision": 4, "route": [[7, 5], [17, 5]]},
-    {"id": "pump_guard", "name": "ポンプ場の番", "vision": 3, "route": [[14, 2], [18, 2]]},
+    {"id": "pump_guard", "name": "ポンプ場の番", "vision": 3, "route": [[13, 2], [16, 2]]},
     {"id": "market_patrol", "name": "市場の巡回員", "vision": 3, "route": [[11, 10], [17, 10]]},
     {"id": "extra_patrol", "name": "増員の巡回員", "vision": 3, "route": [[12, 14], [16, 14]], "when_flag": "extra_patrol"}
   ],
@@ -116,7 +116,7 @@
     {"id": "waterlog", "name": "水位記録簿", "kind": "evidence", "pos": [9, 1], "desc": "堰守局の記録簿。訂正の跡が並ぶ。"},
     {"id": "valve_core", "name": "弁の芯金", "kind": "evidence", "pos": [19, 1], "desc": "図面と違う向きに削られた弁の部品。"},
     {"id": "sealed_tube", "name": "封蝋の書簡筒", "kind": "evidence", "pos": [2, 16], "desc": "旧暗渠の足場に引っかかっていた書簡筒。"},
-    {"id": "spare_gear", "name": "予備の歯車", "kind": "material", "pos": [1, 14], "owner": "sayo", "desc": "水門にもはね橋にも合う歯車。"}
+    {"id": "spare_gear", "name": "予備の歯車", "kind": "tool", "pos": [25, 2], "owner": "genzo", "desc": "水門にもはね橋にも合う歯車。はめれば、はね橋を下ろせる。"}
   ],
   "features": [
     {"id": "main_valve", "name": "主水門弁", "pos": [13, 1], "icon": "valve", "needs": [{"effect": "operate", "min": 1}, {"effect": "lore", "min": 2}, {"item": "valve_core"}], "hint": "機械いじり1、読解2、または弁の芯金との照合が要る", "reveals": "弁は満潮のたびに、真水を南へ逃がす向きに開いている。"},
