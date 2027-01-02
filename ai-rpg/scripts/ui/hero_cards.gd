@@ -21,7 +21,7 @@ static func hero_into(v: VBoxContainer, world: WorldData, hero: Dictionary) -> v
 		_head(v, "弱点")
 	for a: Dictionary in hero["weaknesses"]:
 		var heavy := "（重い）" if int(a["level"]) >= 2 else "（軽い）"
-		_entry(v, a["name"] + "　" + Rules.effect_name(a["effect"]) + heavy, Rules.weakness_text(a["effect"], a["level"], world.sound_label()), a["quote"], UiKit.BAD)
+		_entry(v, (a["name"] + "　" if a["name"] != Rules.effect_name(a["effect"]) else "") + Rules.effect_name(a["effect"]) + heavy, Rules.weakness_text(a["effect"], a["level"], world.sound_label()), a["quote"], UiKit.BAD)
 	if not hero["on_hold"].is_empty():
 		_head(v, "保留した設定")
 	for a: Dictionary in hero["on_hold"]:

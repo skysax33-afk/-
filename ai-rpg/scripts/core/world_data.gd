@@ -3,6 +3,7 @@ extends RefCounted
 ## 世界データ（data/worlds/*.json）の読み込みと参照。共通形式なので、JSON を足すだけで世界が増える。
 
 const DIR := "res://data/worlds"
+const VERBS := {"talk": "話す", "obtain": "手に入れる", "deliver": "届ける", "inspect": "調べる", "reach": "行く", "persuade": "説得する", "treat": "手当てする"}
 const PERIOD_DIVISORS: Array[int] = [1, 2, 3, 4, 6, 8, 12, 24]
 
 static var load_errors: PackedStringArray = []     ## 読み込めなかったファイルと理由。世界選択の画面に出す
@@ -266,7 +267,7 @@ func localize(text: String) -> String:
 	var at := 0
 	for m in re.search_all(text):
 		var word := m.get_string(2)
-		var known := label(word)
+		var known: String = VERBS.get(word, label(word))
 		if word.length() < 3 or (known == word and not "_" in word):
 			continue
 		out += text.substr(at, m.get_start() - at)

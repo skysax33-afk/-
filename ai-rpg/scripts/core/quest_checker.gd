@@ -144,7 +144,7 @@ static func _read_choices(sim: Sim, rows: Variant, quest: Dictionary, errors: Pa
 			errors.append("結末「%s」は、この依頼の内容と関係がありません。" % w.label(id))
 			continue
 		used[id] = true
-		var text := w.localize(TextTools.clean(row.get("text", ""), 60))
+		var text := w.localize(TextTools.clean(row.get("text", ""), 60)).trim_suffix("。")
 		quest["choices"].append({"outcome": id, "text": text if TextTools.is_japanese(text) else w.label(id)})
 
 
@@ -190,6 +190,11 @@ static func _read_approaches(sim: Sim, rows: Variant, quest: Dictionary, powers:
 			quest["approaches"].append({"means": means, "text": text, "confirmed": means in powers})
 
 
+## 出来事に関わる人・場所・品・事件の ID（結末の ID は、依頼の手順に使えないので除く）
+static func event_ids(sim: Sim, event: Dictionary) -> Array:
+	return (event["ids"] as Array).filter(func(id: String) -> bool: return not sim.world.outcomes.has(id))
+
+
 static func _check_follow(sim: Sim, quest: Dictionary, errors: PackedStringArray) -> void:
 	var cleared := sim.events.filter(func(e: Dictionary) -> bool: return e.has("quest_no"))
 	if cleared.is_empty():
@@ -203,8 +208,8 @@ static func _check_follow(sim: Sim, quest: Dictionary, errors: PackedStringArray
 		errors.append("follows「%s」という出来事はありません。" % TextTools.clean(quest["follows"], 30))
 		return
 	var ids := _ids_in(quest)
-	if not (event["ids"] as Array).any(func(x: String) -> bool: return x in ids):
-		errors.append("選んだ出来事と、依頼の人・場所・品につながりがありません。")
+	if not event_ids(sim, event).any(func(x: String) -> bool: return x in ids):
+		errors.append("follows に選んだ出来事「%s」と依頼につながりがありません。giver・incident・steps に、%s のどれかを使ってください。" % [event["id"], "・".join(PackedStringArray(event_ids(sim, event)))])
 	for e: Dictionary in cleared:
 		if _signature(e["steps"]) == _signature(quest["steps"]):
 			errors.append("前に済ませた依頼と手順が同じです。")

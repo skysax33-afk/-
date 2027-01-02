@@ -355,6 +355,13 @@ func _test_build() -> void:
 	var qb := QuestChecker.check(sim_b, Samples.guard_quest())
 	check(qb["ok"] and qb["quest"]["route"]["powers"] != q["quest"]["route"]["powers"], "別の主人公の依頼は、別の手段で達成する（%s）" % qb["quest"].get("route", {}).get("hint", ""))
 
+	var later := Sim.create(bell, a["hero"])
+	later._add_event("quest_1", "依頼を済ませた", ["odo", "silent_ringer", "publish_truth"], {"quest_no": 1, "outcome": "publish_truth", "incident": "silent_ringer", "steps": []})
+	later._add_event("took_watch_cloak", "外套を持ち出した", ["rook", "watch_cloak"])
+	later._add_event("collapse", "倒れて介抱された", [])
+	var follow := Prompts.follow_events(later)
+	check(follow.size() == 2 and follow[0]["id"] == "quest_1", "済ませた依頼を先頭に、関わりのある出来事だけを次の依頼のきっかけにする")
+	check(QuestChecker.event_ids(later, follow[0]) == ["odo", "silent_ringer"], "きっかけのIDに、結末のIDは含めない")
 	var copied := Samples.shadow_quest()
 	copied["lines"] = [{"npc": "mina", "line": bell.npcs["mina"]["line"]}, {"npc": "toma", "line": "台帳なら、上の棚 の奥だ。"}]
 	q = QuestChecker.check(sim, copied)

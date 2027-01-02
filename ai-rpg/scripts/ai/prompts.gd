@@ -77,7 +77,7 @@ static func hero_messages(world: WorldData, text: String, feedback: PackedString
 1. 文章にあることだけを使う。能力と弱点の quote には、根拠になる言葉を主人公の文章からそのまま抜き出す。
 2. 文章に書かれた能力と弱点は、意味の合う effect をすべて選ぶ。書かれていない能力や弱点は足さない。弱点がなければ空の配列にする。
 3. level は強さ。1=少しできる、2=得意、3=並外れている（「誰にも負けない」「何でも」は3）。弱点は 1=軽い、2=重い（「動けなくなる」「まったくできない」は2）。
-4. この世界で使えない力や、一覧で表せない設定は abilities に入れず on_hold に入れ、nearest に近い effect を選ぶ（なければ none）。
+4. この世界で使えない力や、一覧で表せない設定は abilities に入れず on_hold に入れ、nearest に近い effect を選ぶ（なければ none）。on_hold は力や体質だけに使い、経歴・性格・目的は入れない。
 5. body は体の丈夫さ、mind は集中力、social は人あたりのよさ。1〜5で、文章の人物像に合わせて差をつける。
 6. motive は文章に書かれた本人の目的。text は、この世界でいちばん関わりのある事件か人の名前を出して、何のために何をしたいのかを40〜60字の一文で書く。kind はその目的の種類、about は text に出した事件か人。
 7. 能力と弱点の name は、日本語の短い技名や呼び名にする（英語や id は使わない）。主人公の名前が文章になければ、世界に合う名前を付ける。title は「元夜警」「薬草師」のような短い肩書き。looks は容姿、past は経歴、nature は性格を、それぞれ一〜二文の日本語で書く。文章にないことは控えめに補う。
@@ -159,13 +159,15 @@ static func _open_items(sim: Sim, survey: Dictionary) -> Array:
 	return survey["items"].filter(func(id: String) -> bool: return sim.item_state[id] in ["map", "npc"])
 
 
-## 次の依頼のきっかけにできる出来事（新しい順に3件）。済ませた依頼がなければ空。
+## 次の依頼のきっかけにできる出来事。最後に済ませた依頼を先頭に、新しい順で3件まで。済ませた依頼がなければ空。
 static func follow_events(sim: Sim) -> Array:
-	var has_cleared := sim.events.any(func(e: Dictionary) -> bool: return e.has("quest_no"))
-	if not has_cleared:
-		return []
-	var list := sim.events.duplicate()
+	var list := sim.events.filter(func(e: Dictionary) -> bool: return not QuestChecker.event_ids(sim, e).is_empty())
 	list.reverse()
+	var cleared := list.filter(func(e: Dictionary) -> bool: return e.has("quest_no"))
+	if cleared.is_empty():
+		return []
+	list.erase(cleared[0])
+	list.push_front(cleared[0])
 	return list.slice(0, 3)
 
 
@@ -193,7 +195,7 @@ static func quest_messages(sim: Sim, survey: Dictionary, feedback: PackedStringA
 	if not follow.is_empty():
 		l.append("# これまでの出来事（follows に id を選ぶ）")
 		for e: Dictionary in follow:
-			l.append("- %s: %s" % [e["id"], e["text"]])
+			l.append("- %s: %s【関わるid: %s】" % [e["id"], e["text"], "・".join(PackedStringArray(QuestChecker.event_ids(sim, e)))])
 		l.append("")
 	l.append("# 事件 incident")
 	for id: String in w.incidents:
@@ -238,7 +240,7 @@ static func quest_messages(sim: Sim, survey: Dictionary, feedback: PackedStringA
 7. choices は最後の決断。text は結末の名前を写さず、主人公が誰に何をするのかを20字くらいで書く。
 8. 名前は日本語の名前で書き、文章の中に id や英語を書かない。""" % [motive["name"], " / ".join(PackedStringArray(motive["verbs"]))])
 	if not follow.is_empty():
-		l.append("9. follows に選んだ出来事の結果を受けた依頼にする。その出来事の人・場所・品・事件のどれかを必ず使い、前と違う手順にする。request で前の出来事に触れる。")
+		l.append("9. follows に選んだ出来事の結果を受けた依頼にする。ふつうは先頭の、済ませた依頼を選ぶ。その出来事の「関わるid」をひとつ以上、giver・incident・steps に必ず使い、前と違う手順にする。request で前の出来事に触れる。")
 	var messages := [
 		{"role": "system", "content": "\n".join(l)},
 		{"role": "user", "content": "この主人公への%s依頼を、JSONで返してください。" % ("最初の" if follow.is_empty() else "次の")},
