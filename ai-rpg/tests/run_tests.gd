@@ -403,6 +403,7 @@ func _test_build() -> void:
 	r = HeroBuilder.build(gate_city, raw, "追手をまくのがうまい。")
 	check(ids.call(r["hero"]["abilities"]) == ["stealth"], "能力の言い回しもある文なら、能力のまま残す")
 	check(r["hero"]["abilities"][0]["quote"] == "追手をまくのがうまい", "根拠の言葉は、囲みのかっこを外して見せる")
+	check(TextTools.paragraph(["痩せた若者", "妹を探している。", ""]) == "痩せた若者。妹を探している。", "紹介文をつなぐとき、抜けた句点を足す")
 	r = HeroBuilder.build(bell, {}, "てすと")
 	check(not r["ok"], "空の返答でも落ちずに、理由を返す（%d件）" % r["errors"].size())
 

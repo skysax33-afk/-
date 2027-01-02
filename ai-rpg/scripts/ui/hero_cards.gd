@@ -12,7 +12,7 @@ static func hero_into(v: VBoxContainer, world: WorldData, hero: Dictionary) -> v
 	t.size_flags_vertical = Control.SIZE_SHRINK_END
 	head.add_child(t)
 	v.add_child(UiKit.label("体力 %d　気力 %d　人あたり %d" % [hero["hp_max"], hero["en_max"], hero["influence"]], 17, UiKit.TEXT, true))
-	v.add_child(UiKit.para("%s%s%s" % [hero["looks"], hero["past"], hero["nature"]], 15, UiKit.DIM))
+	v.add_child(UiKit.para(TextTools.paragraph([hero["looks"], hero["past"], hero["nature"]]), 15, UiKit.DIM))
 	_head(v, "能力")
 	for a: Dictionary in hero["abilities"]:
 		var name := "%s　%s Lv%d" % [a["name"], Rules.effect_name(a["effect"]), a["level"]] if a["name"] != Rules.effect_name(a["effect"]) else "%s Lv%d" % [a["name"], a["level"]]

@@ -41,6 +41,14 @@ static func sentence(value: Variant, max_length: int) -> String:
 	return text
 
 
+## 文をつないで、ひとつの段落にする。句点のない文には句点を足す。
+static func paragraph(parts: Array) -> String:
+	var out := ""
+	for part: String in parts:
+		out += part if part == "" or part[-1] in "。！？!?…" else part + "。"
+	return out
+
+
 ## 日本語の文字にはさまれた余分な空白を詰める
 static func _join_japanese(text: String) -> String:
 	var out := ""

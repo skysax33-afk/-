@@ -6,7 +6,7 @@ extends RefCounted
 const USER_PATH := "user://settings.json"
 const DEFAULTS := {
 	"model": "qwen3.5:4b",
-	"timeout_sec": 180,
+	"timeout_sec": 300,
 	"max_attempts": 4,
 	"num_ctx": 8192,
 	"temperature": 0.7,
