@@ -1,0 +1,14 @@
+# Godot の自動生成
+.godot/
+*.uid.tmp
+# 配布ビルド・取得したツール（setup.ps1 / build.ps1 が作る）
+build/
+tools/
+downloads/
+# モデル本体とキャッシュは入れない
+*.gguf
+models/
+.ollama/
+# 個人用の設定・確認用の出力
+config.local.json
+tests/out/
