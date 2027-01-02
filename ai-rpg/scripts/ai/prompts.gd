@@ -37,7 +37,7 @@ static func hero_schema(world: WorldData) -> Dictionary:
 		"looks": _str(110),
 		"past": _str(140),
 		"nature": _str(110),
-		"abilities": _list(_obj({"quote": _str(40), "effect": _enum(ability_ids), "level": _int(1, 3), "name": _str(14), "how": _str(70)}), 1, 3),
+		"abilities": _list(_obj({"quote": _str(40), "effect": _enum(Rules.abilities().keys()), "level": _int(1, 3), "name": _str(14), "how": _str(70)}), 1, 3),
 		"weaknesses": _list(_obj({"quote": _str(40), "effect": _enum(weakness_ids), "level": _int(1, 2), "name": _str(14), "how": _str(70)}), 0, 3),
 		"on_hold": _list(_obj({"quote": _str(40), "reason": _str(70), "nearest": _enum(ability_ids + ["none"])}), 0, 2),
 		"body": _int(1, 5), "mind": _int(1, 5), "social": _int(1, 5),
@@ -56,8 +56,10 @@ static func hero_messages(world: WorldData, text: String, feedback: PackedString
 	lines.append("大きな音: %s" % world.sound_label())
 	lines.append("")
 	lines.append("# 能力 effect の一覧（id: 意味）")
-	for id: String in r["abilities"]:
-		lines.append("- %s: %s。%s" % [id, Rules.effect_name(id), Rules.ability(id)["ai"]])
+	# この世界で使えない力も、そのままの id で返させる。置き換えと「保留」の表示はゲーム側が行う。
+	for id: String in Rules.abilities():
+		var note := "" if id in r["abilities"] else "（この世界では使えない力。文章にあれば、別の力に言いかえず、この id のまま選ぶ）"
+		lines.append("- %s: %s。%s%s" % [id, Rules.effect_name(id), Rules.ability(id)["ai"], note])
 	lines.append("")
 	lines.append("# 弱点 effect の一覧（id: 意味）")
 	for id: String in r["weaknesses"]:
@@ -77,7 +79,7 @@ static func hero_messages(world: WorldData, text: String, feedback: PackedString
 1. 文章にあることだけを使う。能力と弱点の quote には、根拠になる言葉を主人公の文章からそのまま抜き出す。
 2. 文章に書かれた能力と弱点は、意味の合う effect をすべて選ぶ。書かれていない能力や弱点は足さない。弱点がなければ空の配列にする。
 3. level は強さ。1=少しできる、2=得意、3=並外れている（「誰にも負けない」「何でも」は3）。弱点は 1=軽い、2=重い（「動けなくなる」「まったくできない」は2）。
-4. この世界で使えない力や、一覧で表せない設定は abilities に入れず on_hold に入れ、nearest に近い effect を選ぶ（なければ none）。on_hold は力や体質だけに使い、経歴・性格・目的は入れない。
+4. 一覧のどれでも表せない力や体質は on_hold に入れ、nearest に近い effect を選ぶ（なければ none）。経歴・性格・目的は on_hold に入れない。
 5. body は体の丈夫さ、mind は集中力、social は人あたりのよさ。1〜5で、文章の人物像に合わせて差をつける。
 6. motive は文章に書かれた本人の目的。text は、この世界でいちばん関わりのある事件か人の名前を出して、何のために何をしたいのかを40〜60字の一文で書く。kind はその目的の種類、about は text に出した事件か人。
 7. 能力と弱点の name は、日本語の短い技名や呼び名にする（英語や id は使わない）。主人公の名前が文章になければ、世界に合う名前を付ける。title は「元夜警」「薬草師」のような短い肩書き。looks は容姿、past は経歴、nature は性格を、それぞれ一〜二文の日本語で書く。文章にないことは控えめに補う。

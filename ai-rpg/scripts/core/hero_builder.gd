@@ -146,10 +146,23 @@ static func _collect_on_hold(world: WorldData, rows: Variant, source_text: Strin
 		var already := false
 		for a: Dictionary in hero["abilities"] + hero["weaknesses"]:
 			already = already or a["quote"] == quote
-		if already:
+		if already or _as_weakness(world, quote, hero):
 			continue
 		var reason := TextTools.clean(row.get("reason", ""), 100)
 		_apply_nearest(world, String(row.get("nearest", "")), quote, reason if reason != "" else "この世界では表現できない設定です。", hero)
+
+
+## 保留にされた言葉が、用意した弱点の言い回しに当たるなら、軽い弱点として拾う
+static func _as_weakness(world: WorldData, quote: String, hero: Dictionary) -> bool:
+	for id: String in world.raw["weaknesses"]:
+		for cue: String in Rules.weaknesses()[id].get("cues", []):
+			if not quote.contains(cue):
+				continue
+			var known: bool = hero["weaknesses"].any(func(w: Dictionary) -> bool: return w["effect"] == id)
+			if not known and hero["weaknesses"].size() < 3:
+				hero["weaknesses"].append({"effect": id, "level": 1, "quote": quote, "name": Rules.effect_name(id), "how": "", "substitute": false})
+			return true
+	return false
 
 
 static func _resolve_conflicts(hero: Dictionary, notes: Array) -> void:
