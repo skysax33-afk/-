@@ -129,6 +129,7 @@ static func _read_choices(sim: Sim, rows: Variant, quest: Dictionary, errors: Pa
 		return
 	var used := {}
 	var about := _ids_in(quest)
+	var unrelated := 0
 	for row: Variant in rows:
 		if not row is Dictionary or quest["choices"].size() >= 3:
 			continue
@@ -144,11 +145,19 @@ static func _read_choices(sim: Sim, rows: Variant, quest: Dictionary, errors: Pa
 			continue
 		var relates: Array = w.outcomes[id].get("relates", [])
 		if not relates.is_empty() and not relates.any(func(x: String) -> bool: return x in about):
-			errors.append("結末「%s」は、この依頼の内容と関係がありません。" % w.label(id))
+			unrelated += 1
 			continue
 		used[id] = true
 		var text := w.localize(TextTools.clean(row.get("text", ""), 60)).trim_suffix("。")
 		quest["choices"].append({"outcome": id, "text": text if TextTools.is_japanese(text) else w.label(id)})
+
+
+	# 依頼と関わりのない結末は、作り直さずに、いま選べるほかの結末へ差し替える
+	for id: String in open_outcomes(sim):
+		if unrelated > 0 and not used.has(id) and w.outcomes[id].get("relates", []).is_empty():
+			used[id] = true
+			unrelated -= 1
+			quest["choices"].append({"outcome": id, "text": w.label(id)})
 
 
 ## いま選べる結末

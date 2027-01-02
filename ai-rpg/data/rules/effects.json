@@ -1,84 +1,84 @@
 {
   "abilities": {
-    "shadow_step": {
+    "shadow_step": { "cues": ["影から影", "影を渡", "影に潜"],
       "name": "影渡り", "kind": "active", "supernatural": true, "cost": 2,
       "levels": [{"range": 4}, {"range": 6}, {"range": 8}],
       "text": "影のマスから{range}マス以内の別の影へ一瞬で移る（気力{cost}）。壁も検問も越えられる",
       "ai": "影や闇を通って別の場所へ一瞬で移る超常の力"
     },
-    "echo_sense": {
+    "echo_sense": { "cues": ["残響", "過去の音", "物の記憶"],
       "name": "残響読み", "kind": "passive", "supernatural": true, "cost": 0,
       "levels": [{}, {}, {}],
       "text": "物に残った記憶や声を読む。難度{level}までの「残響」を調べられる",
       "ai": "物や場所に残った記憶・死者の声・過去を感じ取る超常の力"
     },
-    "stealth": {
+    "stealth": { "cues": ["忍び足", "気配を消", "足音を立て", "隠れるのが得意"],
       "name": "忍び足", "kind": "passive", "cost": 0,
       "levels": [{"vision": 1}, {"vision": 2}, {"vision": 3}],
       "text": "見張りに気づかれる距離が{vision}マス短くなる",
       "ai": "気配を消す、足音を立てない、目立たない、隠れるのがうまい"
     },
-    "swim": {
+    "swim": { "cues": ["泳げる", "泳げて", "泳ぎが得意", "泳ぎは得意", "潜水"],
       "name": "泳ぎ", "kind": "passive", "cost": 0,
       "levels": [{"enter": 2}, {"enter": 1}, {"enter": 0}],
       "text": "深い水を泳いで渡れる（水に入るとき気力{enter}）",
       "ai": "泳ぐ、潜る、水の中で動ける"
     },
-    "climb": {
+    "climb": { "cues": ["壁を登", "壁も登", "崖を登", "身軽", "よじ登"],
       "name": "登攀", "kind": "passive", "cost": 0,
       "levels": [{"enter": 2}, {"enter": 1}, {"enter": 0}],
       "text": "低い壁や足場を登って越えられる（登るとき気力{enter}）",
       "ai": "壁や屋根や崖を登る、身軽に越える"
     },
-    "dash": {
+    "dash": { "cues": ["足が速", "俊足", "走るのが速"],
       "name": "疾走", "kind": "active", "cost": 1,
       "levels": [{"range": 2}, {"range": 3}, {"range": 4}],
       "text": "まっすぐ{range}マスを1ターンで駆け抜ける（気力{cost}）。途中のマスでは見とがめられない",
       "ai": "足が速い、駆け抜ける、素早い"
     },
-    "unlock": {
+    "unlock": { "cues": ["錠前", "鍵開け", "鍵を開け"],
       "name": "開錠", "kind": "passive", "cost": 0,
       "levels": [{}, {}, {}],
       "text": "難度{level}までの錠を鍵なしで開ける",
       "ai": "鍵開け、錠前の知識、細工、盗賊の手わざ"
     },
-    "operate": {
+    "operate": { "cues": ["機械", "からくり", "修理"],
       "name": "機械いじり", "kind": "passive", "cost": 0,
       "levels": [{}, {}, {}],
       "text": "難度{level}までの機械や水門を動かせる",
       "ai": "機械・水門・ポンプの操作や修理、技師の腕"
     },
-    "force": {
+    "force": { "cues": ["腕力", "怪力", "力持ち", "力自慢"],
       "name": "怪力", "kind": "passive", "cost": 0,
       "levels": [{}, {}, {}],
       "text": "難度{level}までの錠や障害物を力ずくで破る",
       "ai": "力が強い、壊す、持ち上げる、戦士や荷運びの腕力"
     },
-    "persuade": {
+    "persuade": { "cues": ["話術", "説得", "口がうま", "口が達者", "交渉", "打ち解け"],
       "name": "話術", "kind": "passive", "cost": 0,
       "levels": [{"influence": 2}, {"influence": 3}, {"influence": 4}],
       "text": "説得力が{influence}上がる",
       "ai": "交渉、説得、嘘、歌や語りで人の心を動かす"
     },
-    "authority": {
+    "authority": { "cues": ["顔が利", "身分", "貴族", "役人", "肩書"],
       "name": "顔が利く", "kind": "passive", "cost": 0,
       "levels": [{}, {}, {}],
       "text": "格{level}までの検問と立入制限を、身分や顔なじみで通れる",
       "ai": "元役人・元兵士・貴族など、身分や肩書きで通してもらえる"
     },
-    "heal": {
+    "heal": { "cues": ["手当", "治療", "薬草", "医者", "医術", "癒"],
       "name": "手当て", "kind": "active", "cost": 2,
       "levels": [{"power": 1}, {"power": 2}, {"power": 3}],
       "text": "重さ{power}までの病人やけが人を治せる。自分の体力も{power}回復できる（気力{cost}）",
       "ai": "医術、薬草、治療、看護、癒し"
     },
-    "lore": {
+    "lore": { "cues": ["古文書", "学者", "博識", "文献", "読み解"],
       "name": "読解", "kind": "passive", "cost": 0,
       "levels": [{}, {}, {}],
       "text": "難度{level}までの古い記録・刻印・仕組みを読み解ける",
       "ai": "学者、古文書、暗号、記録や歴史の知識、鑑定"
     },
-    "night_eye": {
+    "night_eye": { "cues": ["夜目", "暗闇でも", "暗がりでも"],
       "name": "夜目", "kind": "passive", "cost": 0,
       "levels": [{}, {}, {}],
       "text": "灯りなしで暗闇のマスに入れる",

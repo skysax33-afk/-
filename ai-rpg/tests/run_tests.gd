@@ -351,6 +351,8 @@ func _test_build() -> void:
 	check(bell.localize("台帳（bell_ledger）を読み、archiveへ行く。") == "台帳を読み、記録庫へ行く。", "文章に混ざったIDを、名前に直す（%s）" % bell.localize("台帳（bell_ledger）を読み、archiveへ行く。"))
 	check(bell.localize("metal_shard に基づき、NPCのmina（友人）と話す。") == "それに基づき、NPCのミナ（友人）と話す。", "存在しないIDも、文章には残さない（%s）" % bell.localize("metal_shard に基づき、NPCのmina（友人）と話す。"))
 	check("poor_speech" in Prompts.hero_messages(bell, "話すのは苦手だ。", [])[1]["content"], "見落としやすい弱点の手がかりを、AIに渡す")
+	var cue := Prompts._cue_note(bell, Samples.guard_text() + "泳げない。")
+	check("authority" in cue and "force" in cue and "slow" in cue and not "swim" in cue, "能力と弱点の手がかりを、否定の文と取り違えない")
 	raw = Samples.guard_hero()
 	raw["motive"] = {"kind": "reclaim", "about": "helma", "text": "鐘の余分な一打の夜に荷が運び出された件を暴き、名誉を取り戻したい。"}
 	r = HeroBuilder.build(bell, raw, Samples.guard_text())
@@ -377,6 +379,14 @@ func _test_build() -> void:
 	copied["lines"] = [{"npc": "mina", "line": bell.npcs["mina"]["line"]}, {"npc": "toma", "line": "台帳なら、上の棚 の奥だ。"}]
 	q = QuestChecker.check(sim, copied)
 	check(q["quest"]["lines"] == {"toma": "台帳なら、上の棚の奥だ。"}, "いつもの一言を写しただけの台詞は使わない（%s）" % q["quest"]["lines"])
+
+	var far := Samples.shadow_quest()
+	far["giver"] = "mina"
+	far["incident"] = "extra_toll"
+	far["steps"] = [{"type": "obtain", "item": "bell_ledger", "text": ""}, {"type": "talk", "npc": "toma", "text": ""}]
+	far["choices"] = [{"outcome": "publish_truth", "text": "町に知らせる"}, {"outcome": "free_prisoner", "text": "牢から出す"}]
+	q = QuestChecker.check(sim, far, false)
+	check(q["quest"]["choices"].size() == 2 and q["quest"]["choices"][1]["outcome"] != "free_prisoner", "依頼と関わりのない結末は、ほかの結末に差し替える（%s）" % bell.label(q["quest"]["choices"][1]["outcome"]))
 
 	var cases: Array = [
 		["存在しないNPC", func(x: Dictionary) -> void: x["steps"][2]["npc"] = "ghost", "ghost"],

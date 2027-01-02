@@ -92,15 +92,19 @@ static func hero_messages(world: WorldData, text: String, feedback: PackedString
 	return messages
 
 
-## 小さなモデルは弱点を見落としやすい。文章に出てくる言い回しから、当てはまりそうな弱点を先に知らせる。
+## 小さなモデルは特徴を見落としやすい。文章に出てくる言い回しから、当てはまりそうな効果を先に知らせる。
 static func _cue_note(world: WorldData, text: String) -> String:
-	var notes: PackedStringArray = []
-	for id: String in world.raw["weaknesses"]:
-		for cue: String in Rules.weaknesses()[id].get("cues", []):
-			if text.contains(cue):
-				notes.append("「%s」→ %s" % [cue, id])
-				break
-	return "" if notes.is_empty() else "\n見落としやすい弱点の手がかり（文意に合うなら weaknesses に入れる）: " + "、".join(notes)
+	var out := ""
+	for group: Array in [["能力", "abilities", Rules.abilities(), Rules.abilities().keys()], ["弱点", "weaknesses", Rules.weaknesses(), world.raw["weaknesses"]]]:
+		var notes: PackedStringArray = []
+		for id: String in group[3]:
+			for cue: String in group[2][id].get("cues", []):
+				if text.contains(cue):
+					notes.append("「%s」→ %s" % [cue, id])
+					break
+		if not notes.is_empty():
+			out += "\n見落としやすい%sの手がかり（文意に合うものはすべて %s に入れる）: %s" % [group[0], group[1], "、".join(notes)]
+	return out
 
 
 static func _add_feedback(messages: Array, feedback: PackedStringArray) -> void:
@@ -250,9 +254,14 @@ static func quest_messages(sim: Sim, survey: Dictionary, feedback: PackedStringA
 	if not follow.is_empty():
 		must.append("きっかけは %s。giver・incident・steps のどこかに %s のどれかを入れる。" % [follow[0]["id"], "・".join(PackedStringArray(QuestChecker.event_ids(sim, follow[0])))])
 	var strong: Array = survey.get("powers", {}).keys()
-	if not strong.is_empty():
-		must.append("steps に、能力が効く次のどれかを入れる: %s" % "、".join(PackedStringArray(strong.map(func(k: String) -> String: return k.replace(":", " ")))))
-	must.append("steps の type に %s のどれかを入れる。" % " / ".join(PackedStringArray(motive["verbs"])))
+	var fit := strong.filter(func(k: String) -> bool: return k.get_slice(":", 0) in motive["verbs"])
+	var listed := func(keys: Array) -> String: return "、".join(PackedStringArray(keys.map(func(k: String) -> String: return k.replace(":", " "))))
+	if not fit.is_empty():
+		must.append("steps に次のどれかを入れる（能力が効き、目的にも合う手順）: %s" % listed.call(fit))
+	else:
+		if not strong.is_empty():
+			must.append("steps に、能力が効く次のどれかを入れる: %s" % listed.call(strong))
+		must.append("steps の type に %s のどれかを入れる。" % " / ".join(PackedStringArray(motive["verbs"])))
 	var messages := [
 		{"role": "system", "content": "\n".join(l)},
 		{"role": "user", "content": "この主人公への%s依頼を、JSONで返してください。必ず守ること:\n- %s" % ["最初の" if follow.is_empty() else "次の", "\n- ".join(must)]},
