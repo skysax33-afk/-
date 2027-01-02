@@ -355,6 +355,11 @@ func _test_build() -> void:
 	var qb := QuestChecker.check(sim_b, Samples.guard_quest())
 	check(qb["ok"] and qb["quest"]["route"]["powers"] != q["quest"]["route"]["powers"], "別の主人公の依頼は、別の手段で達成する（%s）" % qb["quest"].get("route", {}).get("hint", ""))
 
+	var copied := Samples.shadow_quest()
+	copied["lines"] = [{"npc": "mina", "line": bell.npcs["mina"]["line"]}, {"npc": "toma", "line": "台帳なら、上の棚 の奥だ。"}]
+	q = QuestChecker.check(sim, copied)
+	check(q["quest"]["lines"] == {"toma": "台帳なら、上の棚の奥だ。"}, "いつもの一言を写しただけの台詞は使わない（%s）" % q["quest"]["lines"])
+
 	var cases: Array = [
 		["存在しないNPC", func(x: Dictionary) -> void: x["steps"][2]["npc"] = "ghost", "ghost"],
 		["存在しない品", func(x: Dictionary) -> void: x["steps"][0]["item"] = "excalibur", "excalibur"],

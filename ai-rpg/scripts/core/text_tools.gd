@@ -21,7 +21,7 @@ static func clean(value: Variant, max_length: int) -> String:
 
 ## AI の文章を整える。外側のかぎ括弧を外し、字数の上限で途中まで書かれた文は、最後の句点までに切る。
 static func sentence(value: Variant, max_length: int) -> String:
-	var text := clean(value, 1000)
+	var text := _join_japanese(clean(value, 1000))
 	while text.length() > 2 and text.begins_with("「") and text.ends_with("」") and not "」" in text.substr(1, text.length() - 2).trim_prefix("「").trim_suffix("」"):
 		text = text.substr(1, text.length() - 2)
 	var cut := -1
@@ -34,6 +34,16 @@ static func sentence(value: Variant, max_length: int) -> String:
 		if text.length() > max_length:
 			return text.left(max_length - 1) + "…"
 	return text
+
+
+## 日本語の文字にはさまれた余分な空白を詰める
+static func _join_japanese(text: String) -> String:
+	var out := ""
+	for i in text.length():
+		if text[i] == " " and i > 0 and i + 1 < text.length() and text.unicode_at(i - 1) >= 0x3001 and text.unicode_at(i + 1) >= 0x3001:
+			continue
+		out += text[i]
+	return out
 
 
 ## 名前や見出しとして使えるか。英字の ID がそのまま入ったものをはじく。

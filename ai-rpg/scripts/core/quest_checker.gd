@@ -83,6 +83,8 @@ static func _read_steps(sim: Sim, rows: Variant, quest: Dictionary, errors: Pack
 			errors.append("手順の種類「%s」は使えません。" % TextTools.clean(type, 30))
 			continue
 		var s := {"type": type, "text": w.localize(TextTools.clean(row.get("text", ""), 80))}
+		if _is_usual_line(w, s["text"]):
+			s["text"] = ""
 		var valid := true
 		for field: String in STEP_FIELDS[type]:
 			var id := String(row.get(field, ""))
@@ -157,13 +159,21 @@ static func open_outcomes(sim: Sim) -> Array:
 	return list
 
 
+## 口調の例として渡した、いつもの一言をそのまま写しただけの文か
+static func _is_usual_line(w: WorldData, line: String) -> bool:
+	for id: String in w.npcs:
+		if TextTools.normalize(w.npcs[id]["line"]) == TextTools.normalize(line):
+			return true
+	return false
+
+
 static func _read_lines(sim: Sim, rows: Variant, quest: Dictionary) -> void:
 	if not rows is Array:
 		return
 	for row: Variant in rows:
 		if row is Dictionary and sim.world.npcs.has(String(row.get("npc", ""))):
 			var line := sim.world.localize(TextTools.sentence(row.get("line", ""), 120))
-			if TextTools.is_japanese(line):
+			if TextTools.is_japanese(line) and not _is_usual_line(sim.world, line):
 				quest["lines"][String(row["npc"])] = line
 
 

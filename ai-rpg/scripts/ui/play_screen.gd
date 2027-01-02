@@ -537,7 +537,9 @@ func _show_choice() -> void:
 	var list: Array = []
 	for i in sim.quest["choices"].size():
 		var c: Dictionary = sim.quest["choices"][i]
-		list.append({"label": "%s　（%s）" % [c["text"], sim.world.label(c["outcome"])], "tag": "choice:%d" % i, "run": _choose.bind(i)})
+		var outcome_name := sim.world.label(c["outcome"])
+		var same: bool = TextTools.normalize(c["text"]) == TextTools.normalize(outcome_name)
+		list.append({"label": outcome_name if same else "%s　（%s）" % [c["text"], outcome_name], "tag": "choice:%d" % i, "run": _choose.bind(i)})
 	show_dialog("決断", "「%s」は、あとひとつ決めれば終わる。%sは、どうする？\nこの選択は世界に残り、次の依頼に影響する。" % [sim.quest["title"], sim.hero["name"]], list)
 
 
