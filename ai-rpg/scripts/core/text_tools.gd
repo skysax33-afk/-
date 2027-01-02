@@ -3,6 +3,11 @@ extends RefCounted
 ## AI やプレイヤーの文章を、ただのデータとして扱うための小道具。
 
 
+## 全体を囲むかぎかっこを外す。画面では、表示する側がかっこを付ける。
+static func unquoted(text: String) -> String:
+	return text.trim_prefix("「").trim_suffix("」") if text.begins_with("「") and text.ends_with("」") else text
+
+
 static func clean(value: Variant, max_length: int) -> String:
 	if not (value is String or value is StringName):
 		return ""

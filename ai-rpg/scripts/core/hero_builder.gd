@@ -103,7 +103,7 @@ static func _sort_traits(world: WorldData, abilities: Variant, weaknesses: Varia
 		elif not meant in known:
 			known.append(meant)
 			weak.append({"quote": quote, "effect": meant, "level": 1})
-			notes.append("「%s」は、能力ではなく弱点「%s」として扱いました。" % [TextTools.clean(quote, 30), Rules.effect_name(meant)])
+			notes.append("「%s」は、能力ではなく弱点「%s」として扱いました。" % [TextTools.unquoted(TextTools.clean(quote, 30)), Rules.effect_name(meant)])
 	return {"abilities": kept, "weaknesses": weak}
 
 
@@ -128,7 +128,7 @@ static func _collect(world: WorldData, rows: Variant, source_text: String, is_ab
 		if not row is Dictionary or out.size() >= 3:
 			continue
 		var effect := String(row.get("effect", ""))
-		var quote := TextTools.clean(row.get("quote", ""), 60)
+		var quote := TextTools.unquoted(TextTools.clean(row.get("quote", ""), 60))
 		if not table.has(effect):
 			errors.append("effect「%s」は存在しません。一覧の id だけを使ってください。" % TextTools.clean(effect, 30))
 			continue
@@ -183,7 +183,7 @@ static func _collect_on_hold(world: WorldData, rows: Variant, source_text: Strin
 	for row: Variant in rows:
 		if not row is Dictionary or hero["on_hold"].size() >= 3:
 			continue
-		var quote := TextTools.clean(row.get("quote", ""), 60)
+		var quote := TextTools.unquoted(TextTools.clean(row.get("quote", ""), 60))
 		if not TextTools.is_grounded(quote, source_text):
 			continue
 		# すでに能力や弱点として採用した言葉は、保留にしない

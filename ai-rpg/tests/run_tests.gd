@@ -398,10 +398,11 @@ func _test_build() -> void:
 	r = HeroBuilder.build(gate_city, raw, runaway)
 	var ids := func(list: Array) -> Array: return list.map(func(e: Dictionary) -> String: return e["effect"])
 	check(r["ok"] and ids.call(r["hero"]["abilities"]) == ["stealth"] and r["hero"]["abilities"][0]["substitute"] and ids.call(r["hero"]["weaknesses"]) == ["sound_freeze", "wanted"], "弱点の言い回しから作った能力は、弱点に直す（能力 %s / 弱点 %s）" % [ids.call(r["hero"]["abilities"]), ids.call(r["hero"]["weaknesses"])])
-	raw["abilities"] = [{"quote": "追手をまくのがうまい", "effect": "stealth", "level": 2, "name": "雲隠れ", "how": "人波に消える。"}]
+	raw["abilities"] = [{"quote": "「追手をまくのがうまい」", "effect": "stealth", "level": 2, "name": "雲隠れ", "how": "人波に消える。"}]
 	raw["weaknesses"] = []
 	r = HeroBuilder.build(gate_city, raw, "追手をまくのがうまい。")
 	check(ids.call(r["hero"]["abilities"]) == ["stealth"], "能力の言い回しもある文なら、能力のまま残す")
+	check(r["hero"]["abilities"][0]["quote"] == "追手をまくのがうまい", "根拠の言葉は、囲みのかっこを外して見せる")
 	r = HeroBuilder.build(bell, {}, "てすと")
 	check(not r["ok"], "空の返答でも落ちずに、理由を返す（%d件）" % r["errors"].size())
 
