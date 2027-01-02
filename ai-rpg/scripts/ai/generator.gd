@@ -6,6 +6,8 @@ signal progress(text: String)
 
 const LOG_DIR := "user://generations"
 const LOG_KEEP := 60
+## 手順の種類ごとの、候補の一覧の名前
+const LISTS := {"obtain": "items", "inspect": "features", "reach": "locations", "talk": "npcs", "persuade": "persuade", "treat": "treat"}
 
 var client: OllamaClient
 var fixed_seed := -1     ## テストで結果をそろえたいときだけ使う
@@ -125,7 +127,7 @@ func _survey_async(sim: Sim) -> Dictionary:
 	var survey: Dictionary = await run_async(func() -> Dictionary: return Solver.survey(sim))
 	# いまいる場所へ「行く」手順は、始めた瞬間に終わってしまうので候補から外す
 	survey["locations"].erase(sim.world.zone_at(sim.pos).get("id", ""))
-	# 対象ごとに「主人公の能力が経路に効くか」を並列で確かめる
+	# 対象ごとに、単独で達成できるかと、主人公の能力が経路に効くかを、並列で確かめる
 	var targets: Array = []
 	for id: String in Prompts._open_items(sim, survey):
 		targets.append({"type": "obtain", "item": id})
@@ -133,13 +135,16 @@ func _survey_async(sim: Sim) -> Dictionary:
 		targets.append({"type": "inspect", "feature": id})
 	for id: String in survey["locations"]:
 		targets.append({"type": "reach", "location": id})
+	for type: String in ["talk", "persuade", "treat"]:
+		for id: String in survey["npcs" if type == "talk" else type]:
+			targets.append({"type": type, "npc": id})
 	var results: Array = []
 	results.resize(targets.size())
 	var lock := Mutex.new()
 	var job := func(i: int) -> void:
-		var powers := power_for(sim, targets[i])
+		var found: Variant = power_for(sim, targets[i])
 		lock.lock()
-		results[i] = powers
+		results[i] = found
 		lock.unlock()
 	var group := WorkerThreadPool.add_group_task(job, targets.size())
 	while not WorkerThreadPool.is_group_task_completed(group):
@@ -148,20 +153,23 @@ func _survey_async(sim: Sim) -> Dictionary:
 	var powers := {}
 	for i in targets.size():
 		var t: Dictionary = targets[i]
-		if not results[i].is_empty():
-			powers["%s:%s" % [t["type"], t.get("item", t.get("feature", t.get("location", "")))]] = results[i]
+		var id: String = t.get("item", t.get("feature", t.get("location", t.get("npc", ""))))
+		if results[i] == null:
+			survey[LISTS[t["type"]]].erase(id)   # おおまかな調べでは行けても、実際には届かないもの
+		elif not results[i].is_empty():
+			powers["%s:%s" % [t["type"], id]] = results[i]
 	survey["powers"] = powers
 	return survey
 
 
-## その対象ひとつだけを目指したとき、確認済みの経路で効く能力
-static func power_for(sim: Sim, target: Dictionary) -> Array:
+## その対象ひとつだけを目指したとき、確認済みの経路で効く能力。達成できなければ null。
+static func power_for(sim: Sim, target: Dictionary) -> Variant:
 	var trial := sim.clone()
 	trial.start_quest({"title": "-", "steps": [target], "choices": []})
 	if trial.quest_phase != "active":
-		return []
+		return null
 	var solution := Solver.solve(trial)
-	return Solver.powers_in(solution["usage"]) if solution["ok"] else []
+	return Solver.powers_in(solution["usage"]) if solution["ok"] else null
 
 
 func _log(kind: String, attempt: int, messages: Array, reply: Dictionary, errors: PackedStringArray) -> void:
