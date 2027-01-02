@@ -371,7 +371,8 @@ func _test_build() -> void:
 	later._add_event("collapse", "倒れて介抱された", [])
 	var follow := Prompts.follow_events(later)
 	check(follow.size() == 2 and follow[0]["id"] == "quest_1", "済ませた依頼を先頭に、関わりのある出来事だけを次の依頼のきっかけにする")
-	check(QuestChecker.event_ids(later, follow[0]) == ["odo", "silent_ringer"], "きっかけのIDに、結末のIDは含めない")
+	var linked := QuestChecker.event_ids(later, follow[0])
+	check("odo" in linked and "rook" in linked and not "publish_truth" in linked and not "helma" in linked, "きっかけのIDは、関わった人と、結末で信頼が動いた勢力の人（%s）" % "・".join(PackedStringArray(linked)))
 	var copied := Samples.shadow_quest()
 	copied["lines"] = [{"npc": "mina", "line": bell.npcs["mina"]["line"]}, {"npc": "toma", "line": "台帳なら、上の棚 の奥だ。"}]
 	q = QuestChecker.check(sim, copied)

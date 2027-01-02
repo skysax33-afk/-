@@ -139,10 +139,12 @@ static func quest_schema(sim: Sim, survey: Dictionary) -> Dictionary:
 	var own: Array = []
 	for a: Dictionary in sim.hero["abilities"]:
 		own.append(a["effect"])
-	var props := {"incident": _enum(sim.world.incidents.keys())}
+	# きっかけの出来事を先に決めさせ、事件や手順がそれに続くようにする
+	var props := {}
 	var follow := follow_events(sim)
 	if not follow.is_empty():
 		props["follows"] = _enum(follow.map(func(e: Dictionary) -> String: return e["id"]))
+	props["incident"] = _enum(sim.world.incidents.keys())
 	# 手順を先に決めさせ、依頼の文章がその手順に合うようにする
 	props.merge({
 		"giver": _enum(survey["npcs"]),
@@ -245,7 +247,8 @@ static func quest_messages(sim: Sim, survey: Dictionary, feedback: PackedStringA
 		l.append("9. follows に選んだ出来事の結果を受けた依頼にする。ふつうは先頭の、済ませた依頼を選ぶ。その出来事の「関わるid」をひとつ以上、giver・incident・steps に必ず使い、前と違う手順にする。request で前の出来事に触れる。")
 	var messages := [
 		{"role": "system", "content": "\n".join(l)},
-		{"role": "user", "content": "この主人公への%s依頼を、JSONで返してください。" % ("最初の" if follow.is_empty() else "次の")},
+		{"role": "user", "content": "この主人公への最初の依頼を、JSONで返してください。" if follow.is_empty() else
+			"この主人公への次の依頼を、JSONで返してください。きっかけは %s です。giver か steps に %s のどれかを必ず入れてください。" % [follow[0]["id"], "・".join(PackedStringArray(QuestChecker.event_ids(sim, follow[0])))]},
 	]
 	_add_feedback(messages, feedback)
 	return messages

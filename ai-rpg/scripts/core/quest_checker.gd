@@ -193,9 +193,18 @@ static func _read_approaches(sim: Sim, rows: Variant, quest: Dictionary, powers:
 			quest["approaches"].append({"means": means, "text": text, "confirmed": means in powers})
 
 
-## 出来事に関わる人・場所・品・事件の ID（結末の ID は、依頼の手順に使えないので除く）
+## 出来事に関わる人・場所・品・事件の ID（結末の ID は、依頼の手順に使えないので除く）。
+## 選んだ結末で信頼が動いた勢力の人も、結果の影響を受けた人として加える。
 static func event_ids(sim: Sim, event: Dictionary) -> Array:
-	return (event["ids"] as Array).filter(func(id: String) -> bool: return not sim.world.outcomes.has(id))
+	var w := sim.world
+	var ids: Array = (event["ids"] as Array).filter(func(id: String) -> bool: return not w.outcomes.has(id))
+	if event.has("outcome") and w.outcomes.has(event["outcome"]):
+		for e: Dictionary in w.outcomes[event["outcome"]]["effects"]:
+			for npc_id: String in w.npcs:
+				var touched: bool = w.npcs[npc_id]["faction"] == e.get("faction", "") or npc_id == e.get("trust", "")
+				if touched and not npc_id in ids:
+					ids.append(npc_id)
+	return ids
 
 
 static func _check_follow(sim: Sim, quest: Dictionary, errors: PackedStringArray) -> void:
