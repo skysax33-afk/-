@@ -409,6 +409,11 @@ func _test_generate() -> void:
 	mock.models = ["other:1b"]
 	r = await gen.make_hero(bell, Samples.shadow_text())
 	check(r["kind"] == "no_model" and r["message"].contains("ollama pull"), "モデル未取得: 取得コマンドを案内する")
+	mock.models = ["qwen3.5:cloud", {"name": "big:120b", "remote_host": "https://ollama.com:443"}]
+	r = await gen.client.check("qwen3.5:cloud")
+	check(r["kind"] == "cloud", "クラウドで動くモデルは使わない")
+	r = await gen.client.check("big:120b")
+	check(not r["ok"] and r["models"].is_empty(), "遠隔で動くモデルは候補に出さない")
 	mock.models = [Settings.model()]
 
 	# 停止からの再試行

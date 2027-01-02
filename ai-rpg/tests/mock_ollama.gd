@@ -55,7 +55,7 @@ func _try_parse(c: Dictionary) -> void:
 		return
 	var now := Time.get_ticks_msec() / 1000.0
 	if text.begins_with("GET /api/tags"):
-		c["reply"] = {"json": {"models": models.map(func(m: String) -> Dictionary: return {"name": m})}}
+		c["reply"] = {"json": {"models": models.map(func(m: Variant) -> Dictionary: return m if m is Dictionary else {"name": m})}}
 		c["due"] = now
 		return
 	requests.append(JSON.parse_string(text.substr(head + 4)))

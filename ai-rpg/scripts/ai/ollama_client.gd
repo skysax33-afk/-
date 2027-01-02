@@ -44,12 +44,20 @@ func check(model: String) -> Dictionary:
 		return r
 	var models: Array[String] = []
 	for row: Variant in r["data"].get("models", []):
-		if row is Dictionary:
+		# クラウドで動くモデルは、Ollama の一覧にあっても候補に入れない
+		if row is Dictionary and not is_cloud(String(row.get("name", ""))) and not row.has("remote_host"):
 			models.append(String(row.get("name", "")))
+	if is_cloud(model):
+		return {"ok": false, "kind": "cloud", "message": "「%s」はインターネット上で動くモデルです。このゲームは、PCの中で動くモデルだけを使います。" % model, "models": models}
 	var wanted := model if model.contains(":") else model + ":latest"
 	if not wanted in models:
 		return {"ok": false, "kind": "no_model", "message": "モデル「%s」がまだ入っていません。\nsetup.ps1 を実行するか、次のコマンドで取得してください。\n  ollama pull %s" % [model, model], "models": models}
 	return {"ok": true, "kind": "", "message": "", "models": models}
+
+
+## Ollama のクラウドモデル（例: xxx:cloud、xxx:120b-cloud）か
+static func is_cloud(model: String) -> bool:
+	return model.ends_with(":cloud") or model.ends_with("-cloud")
 
 
 ## JSON Schema を指定して1回だけ応答をもらう。{ok, kind, message, data, stats}
